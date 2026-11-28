@@ -1,7 +1,7 @@
 """Cloud first, the Mac only for its own jobs: the rules of .gitlab-ci.yml (docs/desktop/release.md "Cloud and Mac").
 
-- Only the Mac jobs (build:desktop-mac-dmg, deliver:testflight-mac) run on the shared macos runner (tag $MAC_RUNNER_TAG),
-  one at a time (resource_group rssh-macos).
+- Only build:desktop-mac-dmg runs on the shared macos runner (tag $MAC_RUNNER_TAG), in resource_group rssh-macos;
+  TestFlight uploads come only from Xcode Cloud (deliver:testflight-ios, deliver:testflight-mac-cloud).
 - No cloud job needs a Mac job, directly or through another job: a release never waits for the Mac.
 - build:desktop-mac-dmg starts with the tag, needs nothing, may fail alone, and gets only the Developer ID
   (environment macos-dmg, the only job in it), never the release keys.
@@ -18,7 +18,7 @@ import unittest
 import yaml
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-MAC_JOBS = {"build:desktop-mac-dmg", "deliver:testflight-mac"}
+MAC_JOBS = {"build:desktop-mac-dmg"}
 # Every job, named <stage>:<component>-<platform>[-<what>] (devops/coord standards/app-pipelines.md).
 STANDARD_JOBS = {
     "build:desktop-linux",
@@ -39,7 +39,6 @@ STANDARD_JOBS = {
     "deliver:ppa-rsshd",
     "deliver:ppa-swift-toolchain",
     "deliver:testflight-ios",
-    "deliver:testflight-mac",
     "deliver:testflight-mac-cloud",
     "release:desktop",
     "release:desktop-gitlab",
@@ -214,13 +213,15 @@ class CloudFirst(unittest.TestCase):
     def test_release_does_not_need_the_dmg(self):
         self.assertNotIn("build:desktop-mac-dmg", needs_of(self.jobs["release:desktop"]))
 
-    def test_mac_app_store_job_is_separate(self):
-        j = self.jobs["deliver:testflight-mac"]
-        self.assertEqual(j.get("needs"), [])
-        rules = resolve(self.ci, j["rules"])
-        self.assertEqual(rules[0], {"if": '$MAC_APPSTORE_UPLOAD != "on"', "when": "never"})
-        self.assertTrue(all(r.get("allow_failure") for r in rules[1:]), "the Mac App Store job never blocks")
-
+    def test_testflight_only_through_xcode_cloud(self):
+        # Owner, 2026-11-28: TestFlight / App Store uploads come from Xcode Cloud only, never from the Mac.
+        uploads = {n for n in self.jobs if n.startswith("deliver:testflight")}
+        self.assertEqual(uploads, {"deliver:testflight-ios", "deliver:testflight-mac-cloud"})
+        for n in uploads:
+            self.assertNotIn("tags", self.jobs[n], n)
+            self.assertIn("apple/scripts/xcode-cloud.sh", " ".join(self.jobs[n].get("script") or
+                                                                    self.ci[".apple-xcode-cloud"]["script"]), n)
+        self.assertNotIn("MAC_APPSTORE_UPLOAD", self.ci["variables"])
 
 if __name__ == "__main__":
     unittest.main()
