@@ -147,6 +147,19 @@ func (t *Tmux) ServerPID(ctx context.Context) int {
 	return pid
 }
 
+// StartServer starts this tmux server from the calling process when none runs, and keeps it running while it has
+// no session (exit-empty off), so it stays in the caller's cgroup until a session is created. `rsshd rpc` calls it
+// from the SSH login when the daemon's own cgroup would not outlive the login (see package placement).
+func (t *Tmux) StartServer(ctx context.Context) (started bool, err error) {
+	if t.ServerPID(ctx) > 0 {
+		return false, nil
+	}
+	if _, err := t.run(ctx, "start-server", ";", "set-option", "-g", "exit-empty", "off"); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 // Create implements backend.Backend.
 func (t *Tmux) Create(ctx context.Context, o backend.CreateOpts) (backend.Session, error) {
 	if err := checkID(o.ID); err != nil {

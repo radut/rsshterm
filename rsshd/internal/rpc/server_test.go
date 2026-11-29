@@ -366,3 +366,14 @@ func TestRandomID(t *testing.T) {
 		t.Fatal(a, b)
 	}
 }
+
+// A session that vanished from the backend (its tmux server was killed) is not_found at once, not only after the
+// watcher's next poll: a reconnect must not be told to attach to it.
+func TestStatusAsksTheBackend(t *testing.T) {
+	c, be, _ := start(t)
+	id := ok(t, c.call("create", nil))["id"].(string)
+	be.Remove(id)
+	if got := code(t, c.call("status", map[string]any{"id": id})); got != CodeNotFound {
+		t.Fatalf("status of a session gone from the backend = %v, want not_found", got)
+	}
+}

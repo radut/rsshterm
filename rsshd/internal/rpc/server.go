@@ -220,7 +220,7 @@ func (s *Server) dispatch(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		info, ok := s.d.Watcher.Get(a.ID)
-		if !ok {
+		if !ok || !s.inBackend(ctx, a.ID) {
 			return nil, notFound(a.ID)
 		}
 		return map[string]any{"session": SessionOf(info)}, nil
@@ -233,6 +233,22 @@ func (s *Server) dispatch(ctx context.Context, req Request) (any, error) {
 	default:
 		return nil, errf(CodeUnknownOp, fmt.Sprintf("unknown op %q", req.Op))
 	}
+}
+
+// inBackend reports whether the backend still has session id. The watcher only learns between polls that a session
+// went away (its shell exited, its tmux server was killed); status answers a reconnect, which must not attach to a
+// session that is gone. A failing list keeps the watcher's answer.
+func (s *Server) inBackend(ctx context.Context, id string) bool {
+	all, err := s.d.Backend.List(ctx)
+	if err != nil {
+		return true
+	}
+	for _, x := range all {
+		if x.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 func notFound(id string) error {

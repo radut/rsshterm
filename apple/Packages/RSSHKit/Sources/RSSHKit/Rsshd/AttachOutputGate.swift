@@ -41,3 +41,46 @@ public struct AttachOutputGate: Sendable {
         }.min()
     }
 }
+
+/// Watches what the login shell prints after the typed `exec rsshd attach <id>` for rsshd's refusal
+/// (`rsshd: no session "<id>"`, cmd/rsshd attach): the session went away between `status` and the attach, so the
+/// shell ends at once. Such a tab has to say "The session on the server ended" instead of reconnecting, which
+/// would only be refused again. Only output before tmux or screen draws counts; a session's own output never does.
+public struct AttachRefusal: Sendable {
+    public let sessionID: String
+    private let needle: [UInt8]
+    private var window: [UInt8] = []
+    public private(set) var attached = false
+    public private(set) var refused = false
+
+    public init(sessionID: String) {
+        self.sessionID = sessionID
+        needle = Array(Self.message(for: sessionID).utf8)
+    }
+
+    /// What `rsshd attach` prints to stderr for a session it does not have.
+    public static func message(for id: String) -> String { "rsshd: no session \"\(id)\"" }
+
+    public mutating func feed(_ bytes: [UInt8]) {
+        guard !attached, !refused else { return }
+        window += bytes
+        if AttachOutputGate.markers.contains(where: { Self.find($0, in: window) }) {
+            attached = true
+            window = []
+            return
+        }
+        if Self.find(needle, in: window) {
+            refused = true
+            window = []
+            return
+        }
+        // Keep only what a needle split across chunks still needs.
+        let keep = max(needle.count, 8) - 1
+        if window.count > keep { window.removeFirst(window.count - keep) }
+    }
+
+    private static func find(_ needle: [UInt8], in bytes: [UInt8]) -> Bool {
+        guard bytes.count >= needle.count else { return false }
+        return (0...(bytes.count - needle.count)).contains { i in bytes[i..<(i + needle.count)].elementsEqual(needle) }
+    }
+}

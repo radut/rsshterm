@@ -26,6 +26,7 @@ import (
 	"github.com/radut/rsshterm/rsshd/internal/config"
 	"github.com/radut/rsshterm/rsshd/internal/daemon"
 	"github.com/radut/rsshterm/rsshd/internal/doctor"
+	"github.com/radut/rsshterm/rsshd/internal/placement"
 )
 
 // version is set at build time: -ldflags "-X main.version=1.2.3".
@@ -101,7 +102,19 @@ func rpcBridge(cfg config.Config, stdin io.Reader, stdout, stderr io.Writer) int
 		fmt.Fprintln(stderr, "rsshd:", err)
 		return 1
 	}
-	conn, err := daemon.Connect(cfg.Socket, func() error { return daemon.StartDetached(exe, nil) }, 5*time.Second)
+	where := placement.Detect(context.Background(), placement.Local())
+	keepTmuxInLogin(cfg, where, stderr)
+	start := func() error {
+		if where.DaemonViaManager() {
+			err := daemon.StartViaManager(exe, cfg.Socket)
+			if err == nil {
+				return nil
+			}
+			fmt.Fprintln(stderr, "rsshd: starting the daemon in this login instead:", err)
+		}
+		return daemon.StartDetached(exe, nil)
+	}
+	conn, err := daemon.Connect(cfg.Socket, start, 5*time.Second)
 	if err != nil {
 		fmt.Fprintln(stderr, "rsshd:", err)
 		return 1
@@ -111,6 +124,24 @@ func rpcBridge(cfg config.Config, stdin io.Reader, stdout, stderr io.Writer) int
 		return 1
 	}
 	return 0
+}
+
+// keepTmuxInLogin starts the tmux server from this SSH login when the daemon must not start it: without linger the
+// user manager (and a daemon under it, rsshd.service) is stopped a few seconds after the last logout, killing a tmux
+// server in its cgroup with every session. The login's own scope outlives the logout (KillUserProcesses=no).
+func keepTmuxInLogin(cfg config.Config, where placement.Where, stderr io.Writer) {
+	if !where.StartTmuxHere() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	t := daemon.NewTmux(cfg)
+	if _, err := t.Version(ctx); err != nil {
+		return // no tmux: create reports it
+	}
+	if _, err := t.StartServer(ctx); err != nil {
+		fmt.Fprintln(stderr, "rsshd: start tmux server:", err)
+	}
 }
 
 func attach(cfg config.Config, id string, stderr io.Writer) int {

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"log/slog"
 	"os"
@@ -175,5 +176,18 @@ func TestHello(t *testing.T) {
 	h := Hello(context.Background(), c)
 	if h.DefaultBackend != "tmux" || h.Caps.OS == "" || h.Missing == nil {
 		t.Fatalf("%+v", h)
+	}
+}
+
+func TestManagerArgs(t *testing.T) {
+	env := map[string]string{"PATH": "/home/ann/.local/bin:/usr/bin", "XDG_RUNTIME_DIR": "/run/user/1000"}
+	got := strings.Join(ManagerArgs("/usr/bin/rsshd", "/run/user/1000/rsshd/sock", func(k string) string { return env[k] }), " ")
+	want := "--user --collect --quiet --unit=rsshd-serve-%s --property=KillMode=process " +
+		"--setenv=PATH=/home/ann/.local/bin:/usr/bin --setenv=XDG_RUNTIME_DIR=/run/user/1000 /usr/bin/rsshd serve"
+	h := fnv.New32a()
+	_, _ = h.Write([]byte("/run/user/1000/rsshd/sock"))
+	want = fmt.Sprintf(want, fmt.Sprintf("%08x", h.Sum32()))
+	if got != want {
+		t.Fatalf("ManagerArgs =\n%s\nwant\n%s", got, want)
 	}
 }

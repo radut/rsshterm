@@ -3,7 +3,7 @@ import Foundation
 /// The rsshd release this app build offers. Bumped with each `rsshd-v*` tag the app is meant to run against; a server
 /// with an older rsshd is offered the upgrade.
 public enum RsshdRelease {
-    public static let latest = "1.0.0"
+    public static let latest = "1.0.1"
 
     /// True when `version` ("0.1.0", "v0.1.0", "0.1.0-rc1") is older than `than`. Unknown versions ("dev", "") are
     /// never called old: a hand-built daemon is not nagged.

@@ -12,7 +12,7 @@ Design: `docs/session-daemon/design.md`. Wire contract: [PROTOCOL.md](PROTOCOL.m
 | Command | What |
 |---|---|
 | `rsshd serve` | the daemon (run by the systemd user unit or launchd agent; `rsshd rpc` starts it when neither exists) |
-| `rsshd rpc` | JSON lines on stdin/stdout for the app's exec channel, bridged to the daemon socket |
+| `rsshd rpc` | JSON lines on stdin/stdout for the app's exec channel, bridged to the daemon socket. On systemd it keeps sessions past the SSH login: without linger it starts the tmux server from the login itself, with linger it starts a missing daemon through the user manager (design §3, `internal/placement`) |
 | `rsshd attach <id>` | execs `tmux attach` (or `screen -x`) for the app's PTY channel |
 | `rsshd doctor [--json]` | what is missing: tmux, the service unit, the running daemon; optional screen, reptyr, sudo rule, linger. Exit 1 when a required piece is missing |
 | `rsshd version` | |
@@ -54,6 +54,7 @@ extend_hard = "24h"
 | `internal/rpc` | the protocol server |
 | `internal/daemon` | socket (0700 dir, 0600 socket, per-user lock, peer uid check), serve, the `rpc` bridge |
 | `internal/doctor` | the checks behind `rsshd doctor` and `hello.missing` |
+| `internal/placement` | where on systemd the daemon and the tmux server must run to outlive the SSH login (cgroup, linger, KillUserProcesses) |
 | `test/e2e` | the real binary against real tmux and screen: finish-work, hard timeout on htop, output keeps a session alive, attach through a pty, restart |
 
 ## GNU screen
@@ -94,6 +95,9 @@ Gaps compared with tmux:
 make rsshd-test     # in docker: gofmt, go vet, unit + tmux + screen tests, e2e (the GitLab job test:rsshd runs the same script)
 make rsshd-build    # static binary in rsshd/dist/ (RSSHD_GOOS / RSSHD_GOARCH)
 ```
+
+Sessions outliving the SSH login on a real systemd host (privileged Ubuntu container with logind and sshd; linger
+on/off, `KillUserProcesses` yes/no): `cd rsshd && RSSHD_E2E_SYSTEMD=1 go test ./test/e2e -run SurvivesLogout` (docker).
 
 Locally with Go, tmux and screen installed: `cd rsshd && RSSHD_REQUIRE_TMUX=1 RSSHD_REQUIRE_SCREEN=1 go test ./...`
 (without screen, its tests skip).

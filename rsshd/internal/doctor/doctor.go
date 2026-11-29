@@ -17,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/radut/rsshterm/rsshd/internal/placement"
 )
 
 // Names of the checks (also the values of hello.missing).
@@ -236,6 +238,9 @@ func lingerCheck(ctx context.Context, h Host, r *Report) Check {
 		return c
 	}
 	c.Detail = "linger off"
+	if h.GOOS == "linux" && placement.KillUserProcesses(placement.Host{ReadFile: h.ReadFile, Glob: filepath.Glob}) {
+		c.Detail = "linger off and logind KillUserProcesses=yes: sessions end with each SSH login"
+	}
 	return c
 }
 

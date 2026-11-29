@@ -18,6 +18,14 @@ import Testing
         #expect(!RsshdRelease.isOlder("0.1.0", than: "dev"))
     }
 
+    /// 1.0.1 keeps sessions alive across SSH logout: a 1.0.0 server is offered the update, 1.0.1 and newer are not.
+    @Test func aServerOn1_0_0IsOfferedTheUpdate() {
+        #expect(RsshdRelease.latest == "1.0.1")
+        #expect(RsshdRelease.isOlder("1.0.0"))
+        #expect(!RsshdRelease.isOlder("1.0.1"))
+        #expect(!RsshdRelease.isOlder("1.0.2"))
+    }
+
     @Test func theAttachChipMentionsAnUpdate() {
         let old = RsshdAttachment(id: "a", backend: "tmux", hello: hello("0.0.1"), created: true)
         #expect(old.summary.hasSuffix(" · update \(RsshdRelease.latest)"))
@@ -43,6 +51,12 @@ import Testing
 
     @Test func upToDateAndCompleteOffersNothing() {
         #expect(RsshdServerActions.actions(for: probe("/usr/bin/rsshd", version: RsshdRelease.latest)).isEmpty)
+    }
+
+    @Test func aDebOn1_0_0IsUpgradedTo1_0_1() {
+        let actions = RsshdServerActions.actions(for: probe("/usr/bin/rsshd", version: "1.0.0"))
+        #expect(actions.map(\.kind) == [.upgradeApt])
+        #expect(actions[0].title == "Upgrade rSshD to 1.0.1")
     }
 
     @Test func olderDebIsUpgradedWithAptInTheTerminal() {

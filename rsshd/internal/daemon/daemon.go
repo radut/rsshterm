@@ -5,11 +5,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"log/slog"
 	"net"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -138,6 +140,38 @@ func StartDetached(exe string, extraEnv []string) error {
 		return fmt.Errorf("start daemon: %w", err)
 	}
 	return cmd.Process.Release()
+}
+
+// managerEnv is what a daemon started by the user manager inherits from this login, so it reads the same config,
+// listens on the same socket and finds the same tmux.
+var managerEnv = []string{"PATH", "HOME", "SHELL", "LANG", "LC_ALL", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR",
+	"XDG_STATE_HOME"}
+
+// ManagerArgs is the systemd-run command line that starts `<exe> serve` as a transient service of the user
+// manager, one unit per daemon socket. KillMode=process: stopping the daemon leaves the tmux server and its sessions.
+func ManagerArgs(exe, socket string, getenv func(string) string) []string {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(socket))
+	args := []string{"--user", "--collect", "--quiet", fmt.Sprintf("--unit=rsshd-serve-%08x", h.Sum32()),
+		"--property=KillMode=process"}
+	for _, k := range managerEnv {
+		if v := getenv(k); v != "" {
+			args = append(args, "--setenv="+k+"="+v)
+		}
+	}
+	return append(args, exe, "serve")
+}
+
+// StartViaManager launches `<exe> serve` under the user manager (systemd-run --user), outside this login's session
+// scope, which logind kills at logout when KillUserProcesses=yes.
+func StartViaManager(exe, socket string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "systemd-run", ManagerArgs(exe, socket, os.Getenv)...).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("systemd-run --user rsshd serve: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }
 
 // Connect dials the daemon, starting it with start() when nothing answers.

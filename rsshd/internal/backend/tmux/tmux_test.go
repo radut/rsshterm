@@ -213,3 +213,28 @@ func TestKillAfterGrace(t *testing.T) {
 		t.Fatalf("still listed: %+v", l)
 	}
 }
+
+// A server started by StartServer stays up with no session, and the session created next lives in it: the server
+// keeps the cgroup of the process that started it (the SSH login), not that of the daemon.
+func TestStartServerKeepsServerForCreate(t *testing.T) {
+	tm := newServer(t)
+	ctx := context.Background()
+	started, err := tm.StartServer(ctx)
+	if err != nil || !started {
+		t.Fatalf("StartServer = %v, %v; want started", started, err)
+	}
+	time.Sleep(300 * time.Millisecond) // exit-empty on would have ended the empty server by now
+	pid := tm.ServerPID(ctx)
+	if pid == 0 {
+		t.Fatal("server exited with no session")
+	}
+	if again, err := tm.StartServer(ctx); err != nil || again {
+		t.Fatalf("second StartServer = %v, %v; want a no-op", again, err)
+	}
+	if _, err := tm.Create(ctx, backend.CreateOpts{ID: "0badcafe"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := tm.ServerPID(ctx); got != pid {
+		t.Fatalf("session went to server %d, want the pre-started %d", got, pid)
+	}
+}
