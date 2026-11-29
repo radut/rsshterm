@@ -6,6 +6,10 @@ public enum RDPInput {
     public struct Scancode: Equatable, Sendable {
         public var code: UInt16
         public var extended: Bool
+        public init(code: UInt16, extended: Bool) {
+            self.code = code
+            self.extended = extended
+        }
     }
 
     public enum Button: Sendable { case left, right, middle }

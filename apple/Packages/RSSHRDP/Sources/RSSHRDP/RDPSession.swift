@@ -185,6 +185,11 @@ public final class RDPSession: @unchecked Sendable {
         }
     }
 
+    /// A key by its set-1 scancode (a physical key: shortcuts such as Ctrl+C, which Unicode input cannot carry).
+    public func scancode(_ code: RDPInput.Scancode, down: Bool) {
+        live { h in rssh_rdp_scancode(h, code.code, code.extended ? 1 : 0, down ? 1 : 0) }
+    }
+
     /// Types text: Return and Tab as keys, the rest as Unicode characters.
     public func type(_ text: String) {
         for sym in X11Keysym.keysyms(typing: text) {
