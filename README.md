@@ -184,7 +184,7 @@ wide deep-red stripes that run on across the dividers (as in iTerm2) and a broad
 
 ### Remote desktop
 
-VNC and Apple Screen Sharing on Linux and macOS, RDP on Linux, tunnelled over the SSH connection you already have (or
+VNC and Apple Screen Sharing on Linux and macOS, RDP on Linux and macOS, tunnelled over the SSH connection you already have (or
 a separate one, or direct). A server can be SSH, RDP, VNC, Apple Screen Sharing or several at once: tick them in the
 server editor (Open As). VNC logs in with a VNC password, Screen Sharing with the Mac's own user and password. Opening a
 server with more than one asks how to connect, one button per service; a server with one opens straight away. A
@@ -205,7 +205,7 @@ from SSH", and a login sheet only when one is needed.
 
 ### Coming next
 
-RDP on macOS and iOS, and the macOS app in the App Store.
+RDP on iOS, and the macOS app in the App Store.
 
 ## Install
 
