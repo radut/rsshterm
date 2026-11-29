@@ -21,10 +21,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#ifdef RSSHRDP_USB
+#include <libusb.h>
+#include <stdio.h>
+#endif
 #include <sys/stat.h>
 
 #define QUEUE_CAP 2048
 #define DRIVE_LIMIT 32
+#define USB_LIMIT 128
 #define FILE_LIST_FORMAT 0xC001
 #define FILE_GROUP_NAME "FileGroupDescriptorW"
 #define FILE_LIST_LIMIT (4 + 4096 * 592)
@@ -57,6 +62,10 @@ struct rssh_rdp {
     uint16_t port;
     struct { char *name, *path; } drives[DRIVE_LIMIT];
     size_t drive_count;
+#ifdef RSSHRDP_USB
+    struct { uint8_t bus, address; } usb[USB_LIMIT];
+    size_t usb_count;
+#endif
     uint32_t width, height;
     int clipboard, share_files;
     rssh_rdp_config quality;   // only its quality fields are used
@@ -646,8 +655,100 @@ int rssh_rdp_add_drive(rssh_rdp *rdp, const char *name, const char *path) {
     return 1;
 }
 
+int rssh_rdp_supports_usb(void) {
+#ifdef RSSHRDP_USB
+    return 1;
+#else
+    return 0;
+#endif
+}
+
+#ifdef RSSHRDP_USB
+static int usb_driver_active(libusb_device *device, libusb_device_handle *handle) {
+    struct libusb_config_descriptor *config = NULL;
+    if (libusb_get_active_config_descriptor(device, &config) != LIBUSB_SUCCESS) return 0;
+    int claimed = 0;
+    for (uint8_t i = 0; i < config->bNumInterfaces; i++) {
+        const struct libusb_interface *interface = &config->interface[i];
+        if (interface->num_altsetting > 0 &&
+            libusb_kernel_driver_active(handle, interface->altsetting[0].bInterfaceNumber) == 1) {
+            claimed = 1;
+            break;
+        }
+    }
+    libusb_free_config_descriptor(config);
+    return claimed;
+}
+#endif
+
+uint32_t rssh_rdp_usb_devices(rssh_rdp_usb_device *devices, uint32_t capacity) {
+#ifdef RSSHRDP_USB
+    libusb_context *context = NULL;
+    if (libusb_init(&context) != LIBUSB_SUCCESS) return 0;
+    libusb_device **list = NULL;
+    ssize_t count = libusb_get_device_list(context, &list);
+    uint32_t found = 0;
+    for (ssize_t i = 0; i < count && found < capacity; i++) {
+        libusb_device *device = list[i];
+        struct libusb_device_descriptor desc;
+        if (libusb_get_device_descriptor(device, &desc) != LIBUSB_SUCCESS || desc.bDeviceClass == LIBUSB_CLASS_HUB)
+            continue;
+        rssh_rdp_usb_device item = { .vendor = desc.idVendor, .product = desc.idProduct,
+            .bus = libusb_get_bus_number(device), .address = libusb_get_device_address(device) };
+        int ports = libusb_get_port_numbers(device, item.ports, sizeof(item.ports));
+        if (ports <= 0) continue;
+        item.port_count = (uint8_t)ports;
+        libusb_device_handle *handle = NULL;
+        if (libusb_open(device, &handle) != LIBUSB_SUCCESS) continue;
+        int claimed = usb_driver_active(device, handle);
+        if (!claimed && desc.iProduct) {
+            int length = libusb_get_string_descriptor_ascii(handle, desc.iProduct, (unsigned char *)item.name,
+                                                             sizeof(item.name) - 1);
+            if (length > 0) item.name[length] = 0;
+        }
+        libusb_close(handle);
+        if (!claimed) devices[found++] = item;
+    }
+    if (list) libusb_free_device_list(list, 1);
+    libusb_exit(context);
+    return found;
+#else
+    (void)devices;
+    (void)capacity;
+    return 0;
+#endif
+}
+
+int rssh_rdp_add_usb(rssh_rdp *rdp, uint8_t bus, uint8_t address) {
+#ifdef RSSHRDP_USB
+    if (rdp->usb_count >= USB_LIMIT) return 0;
+    rdp->usb[rdp->usb_count].bus = bus;
+    rdp->usb[rdp->usb_count++].address = address;
+    return 1;
+#else
+    (void)rdp;
+    (void)bus;
+    (void)address;
+    return 0;
+#endif
+}
+
 static BOOL apply_settings(rssh_rdp *rdp, rdpSettings *s) {
     BOOL ok = TRUE;
+#ifdef RSSHRDP_USB
+    if (rdp->usb_count) {
+        char addresses[5 + USB_LIMIT * 6] = "addr:";
+        size_t offset = strlen(addresses);
+        for (size_t i = 0; i < rdp->usb_count; i++) {
+            int written = snprintf(addresses + offset, sizeof(addresses) - offset, "%s%02x:%02x",
+                                   i ? "#" : "", (unsigned)rdp->usb[i].bus, (unsigned)rdp->usb[i].address);
+            if (written < 0 || (size_t)written >= sizeof(addresses) - offset) return FALSE;
+            offset += (size_t)written;
+        }
+        const char *params[] = { "urbdrc", addresses };
+        ok &= freerdp_client_add_dynamic_channel(s, 2, params);
+    }
+#endif
     for (size_t i = 0; i < rdp->drive_count; i++) {
         const char *params[] = { "drive", rdp->drives[i].name, rdp->drives[i].path };
         ok &= freerdp_client_add_device_channel(s, 3, params);

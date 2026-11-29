@@ -29,6 +29,7 @@ public final class RDPSession: @unchecked Sendable {
         public var clipboard = false
         public var fileClipboard = false
         public var drives: [RDPDrive] = []
+        public var usbDevices: Set<RDPUSBDevice.ID> = []
         /// The entry's Quality; nil leaves FreeRDP's defaults (32-bit colour).
         public var quality: RDPQualityProfile?
         public init() {}
@@ -41,6 +42,7 @@ public final class RDPSession: @unchecked Sendable {
     private let handle: OpaquePointer
     private let box: Box
     private let drives: [RDPDrive]
+    private let usbDevices: Set<RDPUSBDevice.ID>
     /// notStarted → running → finished. The run thread retains the session, so `deinit` only ever sees
     /// notStarted (free the handle here) or finished (the thread freed it).
     private enum Lifecycle { case notStarted, running, finished }
@@ -52,6 +54,7 @@ public final class RDPSession: @unchecked Sendable {
         let (stream, continuation) = AsyncStream.makeStream(of: RDPSessionEvent.self,
                                                             bufferingPolicy: .bufferingNewest(512))
         drives = options.drives
+        usbDevices = options.usbDevices
         events = stream
         remoteFileOffers = files.offers.stream
         self.continuation = continuation
@@ -151,6 +154,11 @@ public final class RDPSession: @unchecked Sendable {
                     drive.url.withUnsafeFileSystemRepresentation { path in
                         rssh_rdp_add_drive(handle, name, path)
                     }
+                }
+            }
+            if !usbDevices.isEmpty {
+                for device in RDPUSBDevice.selected(usbDevices, from: RDPUSBDevice.connected()) {
+                    _ = rssh_rdp_add_usb(handle, device.id.bus, device.address)
                 }
             }
             #endif
