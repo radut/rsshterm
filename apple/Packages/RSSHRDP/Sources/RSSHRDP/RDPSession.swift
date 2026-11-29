@@ -27,15 +27,20 @@ public final class RDPSession: @unchecked Sendable {
         public var height = 800
         /// Text clipboard both ways (cliprdr). Off unless the entry turns it on.
         public var clipboard = false
+        public var fileClipboard = false
+        public var drives: [RDPDrive] = []
         /// The entry's Quality; nil leaves FreeRDP's defaults (32-bit colour).
         public var quality: RDPQualityProfile?
         public init() {}
     }
 
     public let events: AsyncStream<RDPSessionEvent>
+    public let remoteFileOffers: AsyncStream<RDPRemoteFileOffer?>
+    private let files = RDPClipboardState()
     private let continuation: AsyncStream<RDPSessionEvent>.Continuation
     private let handle: OpaquePointer
     private let box: Box
+    private let drives: [RDPDrive]
     /// notStarted → running → finished. The run thread retains the session, so `deinit` only ever sees
     /// notStarted (free the handle here) or finished (the thread freed it).
     private enum Lifecycle { case notStarted, running, finished }
@@ -46,9 +51,11 @@ public final class RDPSession: @unchecked Sendable {
                 pinnedCertificate: String?, options: Options = Options()) {
         let (stream, continuation) = AsyncStream.makeStream(of: RDPSessionEvent.self,
                                                             bufferingPolicy: .bufferingNewest(512))
+        drives = options.drives
         events = stream
+        remoteFileOffers = files.offers.stream
         self.continuation = continuation
-        box = Box(continuation: continuation, pinned: pinnedCertificate)
+        box = Box(continuation: continuation, pinned: pinnedCertificate, files: files)
         let ctx = Unmanaged.passUnretained(box).toOpaque()
         var callbacks = rssh_rdp_callbacks()
         callbacks.ctx = ctx
@@ -67,6 +74,16 @@ public final class RDPSession: @unchecked Sendable {
         callbacks.remote_text = { ctx, text in
             Unmanaged<Box>.fromOpaque(ctx!).takeUnretainedValue()
                 .continuation.yield(.remoteClipboard(String(cString: text!)))
+        }
+        if options.fileClipboard {
+            callbacks.remote_files = { ctx, generation, data, count in
+                let state = Unmanaged<Box>.fromOpaque(ctx!).takeUnretainedValue().files
+                state.offer(generation: generation, data: data.map { Data(bytes: $0, count: Int(count)) })
+            }
+            callbacks.remote_file_chunk = { ctx, id, data, count in
+                let state = Unmanaged<Box>.fromOpaque(ctx!).takeUnretainedValue().files
+                state.receive(id: id, data: data.map { Data(bytes: $0, count: Int(count)) })
+            }
         }
         callbacks.cursor = { ctx, kind, rgba, width, height, hotX, hotY in
             let box = Unmanaged<Box>.fromOpaque(ctx!).takeUnretainedValue()
@@ -96,6 +113,7 @@ public final class RDPSession: @unchecked Sendable {
                         config.width = UInt32(options.width)
                         config.height = UInt32(options.height)
                         config.clipboard = options.clipboard ? 1 : 0
+                        config.clipboard_files = options.fileClipboard ? 1 : 0
                         if let q = options.quality { Self.apply(q, to: &config) }
                         return rssh_rdp_new(&config, callbacks)
                     }
@@ -118,6 +136,24 @@ public final class RDPSession: @unchecked Sendable {
         guard first else { return }
         continuation.yield(.connecting)
         let thread = Thread { [self] in
+            #if os(macOS)
+            var scopes: [URL] = []
+            defer { for url in scopes { url.stopAccessingSecurityScopedResource() } }
+            var names = Set<String>()
+            for drive in drives where RDPDrive.isValidName(drive.name) && drive.url.isFileURL {
+                guard names.insert(drive.name.lowercased()).inserted else { continue }
+                if drive.securityScoped {
+                    guard drive.url.startAccessingSecurityScopedResource() else { continue }
+                    scopes.append(drive.url)
+                }
+                guard (try? drive.url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { continue }
+                _ = drive.name.withCString { name in
+                    drive.url.withUnsafeFileSystemRepresentation { path in
+                        rssh_rdp_add_drive(handle, name, path)
+                    }
+                }
+            }
+            #endif
             let code = rssh_rdp_run(handle)
             if box.refusedCertificate {
                 continuation.yield(.disconnected(reason: nil))
@@ -129,6 +165,7 @@ public final class RDPSession: @unchecked Sendable {
                 continuation.yield(.disconnected(reason: reason))
             }
             continuation.finish()
+            files.finish()
             lifecycle.withLock { state in
                 rssh_rdp_free(handle)
                 state = .finished
@@ -216,6 +253,52 @@ public final class RDPSession: @unchecked Sendable {
         live { h in text.withCString { rssh_rdp_set_local_text(h, $0) } }
     }
 
+    /// Replaces the clipboard with files and their descendants, retaining only open read handles.
+    public func setLocalClipboardFiles(_ urls: [URL]) throws {
+        let local = try RDPLocalFileOffer(urls: urls)
+        let data = try RDPFileDescriptor.encode(local.descriptors)
+        let accepted = lifecycle.withLock { state in
+            guard state != .finished else { return false }
+            return data.withUnsafeBytes { bytes in
+                local.handles.withUnsafeBufferPointer { handles in
+                    rssh_rdp_set_local_files(handle, bytes.bindMemory(to: UInt8.self).baseAddress, UInt32(data.count),
+                                             handles.baseAddress, UInt32(handles.count)) != 0
+                }
+            }
+        }
+        guard accepted else { throw RDPFileClipboardError.unavailable }
+    }
+
+    public func clearLocalClipboard() {
+        live { h in rssh_rdp_set_local_text(h, nil) }
+    }
+
+    func readClipboardFile(generation: UInt32, index: Int, offset: UInt64, count: UInt32) async throws -> Data {
+        let request = try files.start()
+        defer { files.receive(id: request.id, data: nil) }
+        let sent = lifecycle.withLock { state in
+            state == .running && rssh_rdp_request_file(handle, generation, request.id, UInt32(index), offset, count) != 0
+        }
+        guard sent else { throw RDPFileClipboardError.unavailable }
+        return try await withThrowingTaskGroup(of: Data.self) { group in
+            group.addTask {
+                for await data in request.stream {
+                    guard let data else { throw RDPFileClipboardError.unavailable }
+                    return data
+                }
+                try Task.checkCancellation()
+                throw RDPFileClipboardError.unavailable
+            }
+            group.addTask {
+                try await Task.sleep(for: .seconds(15))
+                throw RDPFileClipboardError.timeout
+            }
+            defer { group.cancelAll() }
+            guard let result = try await group.next() else { throw RDPFileClipboardError.unavailable }
+            return result
+        }
+    }
+
     private static func apply(_ q: RDPQualityProfile, to config: inout rssh_rdp_config) {
         func flag(_ b: Bool) -> Int32 { b ? 1 : 0 }
         config.color_depth = q.colorDepth
@@ -258,6 +341,7 @@ public final class RDPSession: @unchecked Sendable {
 
     final class Box: @unchecked Sendable {
         let continuation: AsyncStream<RDPSessionEvent>.Continuation
+        let files: RDPClipboardState
         let pinned: String?
         private(set) var refusedCertificate = false
         private let cursorLock = NSLock()
@@ -265,7 +349,8 @@ public final class RDPSession: @unchecked Sendable {
         var cursor: RemoteCursor? { cursorLock.withLock { latestCursor } }
         func setCursor(_ cursor: RemoteCursor?) { cursorLock.withLock { latestCursor = cursor } }
 
-        init(continuation: AsyncStream<RDPSessionEvent>.Continuation, pinned: String?) {
+        init(continuation: AsyncStream<RDPSessionEvent>.Continuation, pinned: String?, files: RDPClipboardState) {
+            self.files = files
             self.continuation = continuation
             self.pinned = pinned
         }

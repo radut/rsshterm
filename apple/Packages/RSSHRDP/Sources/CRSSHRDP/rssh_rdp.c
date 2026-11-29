@@ -20,10 +20,30 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+#include <sys/stat.h>
 
 #define QUEUE_CAP 2048
+#define DRIVE_LIMIT 32
+#define FILE_LIST_FORMAT 0xC001
+#define FILE_GROUP_NAME "FileGroupDescriptorW"
+#define FILE_LIST_LIMIT (4 + 4096 * 592)
+#define FILE_CHUNK_LIMIT (1024 * 1024)
 
-typedef enum { EV_MOUSE, EV_SCANCODE, EV_UNICODE, EV_OFFER_TEXT, EV_RESIZE } event_kind;
+typedef struct {
+    BYTE *data;
+    UINT32 length, count;
+    int *fds;
+} clipboard_files;
+
+static void free_files(clipboard_files *files) {
+    for (UINT32 i = 0; i < files->count; i++) if (files->fds[i] >= 0) close(files->fds[i]);
+    free(files->fds);
+    free(files->data);
+    *files = (clipboard_files){0};
+}
+
+typedef enum { EV_MOUSE, EV_SCANCODE, EV_UNICODE, EV_RESIZE } event_kind;
 
 typedef struct {
     event_kind kind;
@@ -35,8 +55,10 @@ struct rssh_rdp {
     rssh_rdp_callbacks cb;
     char *host, *username, *domain, *password;
     uint16_t port;
+    struct { char *name, *path; } drives[DRIVE_LIMIT];
+    size_t drive_count;
     uint32_t width, height;
-    int clipboard;
+    int clipboard, share_files;
     rssh_rdp_config quality;   // only its quality fields are used
     uint32_t reported_w, reported_h;
     volatile int codec;
@@ -47,7 +69,19 @@ struct rssh_rdp {
     pthread_mutex_t queue_lock;
     queued_event queue[QUEUE_CAP];
     size_t queue_len;
-    char *local_text;   // under queue_lock
+    // Pending clipboard operations are independent of the bounded input queue.
+    char *local_text;
+    clipboard_files local_files;
+    int offer_changed;
+    CLIPRDR_FILE_CONTENTS_REQUEST file_request;
+    UINT32 request_generation;
+
+    // Owned by the RDP thread.
+    char *offered_text;
+    clipboard_files offered_files;
+    UINT32 remote_generation, remote_files_generation, requested_format, requested_generation;
+    UINT32 wanted_format, wanted_generation;
+    int clip_ready, offered_files_requested;
 
     pthread_mutex_t frame_lock;
     volatile int stop;
@@ -82,18 +116,35 @@ static void enqueue(rssh_rdp *rdp, queued_event ev) {
 }
 
 static void send_format_list(rssh_rdp *rdp);
+static void send_file_request(rssh_rdp *rdp, UINT32 generation, CLIPRDR_FILE_CONTENTS_REQUEST *request);
 static void send_layout(rssh_rdp *rdp, uint32_t width, uint32_t height);
 
 static void drain(rssh_rdp *rdp) {
     queued_event local[QUEUE_CAP];
     size_t n;
     pthread_mutex_lock(&rdp->queue_lock);
+    int offer_changed = rdp->offer_changed;
+    if (offer_changed && rdp->clip_ready) {
+        wipe_free(rdp->offered_text);
+        rdp->offered_files_requested = 0;
+        rdp->offered_text = rdp->local_text;
+        rdp->local_text = NULL;
+        free_files(&rdp->offered_files);
+        rdp->offered_files = rdp->local_files;
+        rdp->local_files = (clipboard_files){0};
+        rdp->offer_changed = 0;
+    }
+    CLIPRDR_FILE_CONTENTS_REQUEST request = rdp->file_request;
+    UINT32 generation = rdp->request_generation;
+    rdp->file_request.streamId = 0;
     n = rdp->queue_len;
     memcpy(local, rdp->queue, n * sizeof(queued_event));
     rdp->queue_len = 0;
     ResetEvent(rdp->wake);
     pthread_mutex_unlock(&rdp->queue_lock);
 
+    if (offer_changed && rdp->clip_ready) send_format_list(rdp);
+    if (request.streamId) send_file_request(rdp, generation, &request);
     rdpInput *input = rdp->instance->context->input;
     for (size_t i = 0; i < n; i++) {
         queued_event ev = local[i];
@@ -109,9 +160,6 @@ static void drain(rssh_rdp *rdp) {
         case EV_UNICODE:
             (void)freerdp_input_send_unicode_keyboard_event(input, ev.c ? 0 : KBD_FLAGS_RELEASE, ev.a);
             break;
-        case EV_OFFER_TEXT:
-            send_format_list(rdp);
-            break;
         case EV_RESIZE:
             send_layout(rdp, ev.a, ev.b);
             break;
@@ -119,17 +167,17 @@ static void drain(rssh_rdp *rdp) {
     }
 }
 
-// MARK: clipboard (text only, CF_UNICODETEXT)
-
+// MARK: clipboard
 static void send_format_list(rssh_rdp *rdp) {
     if (!rdp->cliprdr) return;
-    pthread_mutex_lock(&rdp->queue_lock);
-    int has_text = rdp->local_text != NULL;
-    pthread_mutex_unlock(&rdp->queue_lock);
-    CLIPRDR_FORMAT format = { .formatId = CF_UNICODETEXT, .formatName = NULL };
+    CLIPRDR_FORMAT format = { .formatId = CF_UNICODETEXT };
+    if (rdp->offered_files.data) {
+        format.formatId = FILE_LIST_FORMAT;
+        format.formatName = FILE_GROUP_NAME;
+    }
     CLIPRDR_FORMAT_LIST list = { 0 };
-    list.numFormats = has_text ? 1 : 0;
-    list.formats = has_text ? &format : NULL;
+    list.numFormats = rdp->offered_text || rdp->offered_files.data ? 1 : 0;
+    list.formats = list.numFormats ? &format : NULL;
     (void)rdp->cliprdr->ClientFormatList(rdp->cliprdr, &list);
 }
 
@@ -141,12 +189,20 @@ static UINT on_monitor_ready(CliprdrClientContext *cliprdr, const CLIPRDR_MONITO
     general.capabilitySetLength = CB_CAPSTYPE_GENERAL_LEN;
     general.version = CB_CAPS_VERSION_2;
     general.generalFlags = CB_USE_LONG_FORMAT_NAMES;
+    if (rdp->share_files) {
+        general.generalFlags |= CB_STREAM_FILECLIP_ENABLED | CB_FILECLIP_NO_FILE_PATHS | CB_HUGE_FILE_SUPPORT_ENABLED;
+    }
     CLIPRDR_CAPABILITIES caps = { 0 };
     caps.cCapabilitiesSets = 1;
     caps.capabilitySets = (CLIPRDR_CAPABILITY_SET *)&general;
     UINT rc = cliprdr->ClientCapabilities(cliprdr, &caps);
     if (rc != CHANNEL_RC_OK) return rc;
-    send_format_list(rdp);
+    rdp->clip_ready = 1;
+    pthread_mutex_lock(&rdp->queue_lock);
+    int pending = rdp->offer_changed;
+    pthread_mutex_unlock(&rdp->queue_lock);
+    if (pending) SetEvent(rdp->wake);
+    else send_format_list(rdp);
     return CHANNEL_RC_OK;
 }
 
@@ -155,19 +211,36 @@ static UINT on_server_capabilities(CliprdrClientContext *cliprdr, const CLIPRDR_
     return CHANNEL_RC_OK;
 }
 
+static UINT request_next_format(rssh_rdp *rdp) {
+    if (rdp->requested_format || !rdp->wanted_format) return CHANNEL_RC_OK;
+    CLIPRDR_FORMAT_DATA_REQUEST request = { 0 };
+    request.requestedFormatId = rdp->wanted_format;
+    rdp->requested_format = rdp->wanted_format;
+    rdp->requested_generation = rdp->wanted_generation;
+    rdp->wanted_format = 0;
+    return rdp->cliprdr->ClientFormatDataRequest(rdp->cliprdr, &request);
+}
+
 static UINT on_server_format_list(CliprdrClientContext *cliprdr, const CLIPRDR_FORMAT_LIST *list) {
+    rssh_rdp *rdp = cliprdr->custom;
+    if (++rdp->remote_generation == 0) ++rdp->remote_generation;
+    rdp->remote_files_generation = 0;
+    rdp->wanted_format = 0;
+    if (rdp->cb.remote_files) rdp->cb.remote_files(rdp->cb.ctx, 0, NULL, 0);
     CLIPRDR_FORMAT_LIST_RESPONSE response = { 0 };
     response.common.msgFlags = CB_RESPONSE_OK;
     UINT rc = cliprdr->ClientFormatListResponse(cliprdr, &response);
     if (rc != CHANNEL_RC_OK) return rc;
     for (UINT32 i = 0; i < list->numFormats; i++) {
-        if (list->formats[i].formatId == CF_UNICODETEXT) {
-            CLIPRDR_FORMAT_DATA_REQUEST request = { 0 };
-            request.requestedFormatId = CF_UNICODETEXT;
-            return cliprdr->ClientFormatDataRequest(cliprdr, &request);
+        CLIPRDR_FORMAT format = list->formats[i];
+        if (rdp->share_files && format.formatName && strcmp(format.formatName, FILE_GROUP_NAME) == 0) {
+            rdp->wanted_format = format.formatId;
+            break;
         }
+        if (format.formatId == CF_UNICODETEXT) rdp->wanted_format = CF_UNICODETEXT;
     }
-    return CHANNEL_RC_OK;
+    rdp->wanted_generation = rdp->remote_generation;
+    return request_next_format(rdp);
 }
 
 static UINT on_server_format_list_response(CliprdrClientContext *cliprdr, const CLIPRDR_FORMAT_LIST_RESPONSE *r) {
@@ -177,16 +250,25 @@ static UINT on_server_format_list_response(CliprdrClientContext *cliprdr, const 
 
 static UINT on_server_format_data_response(CliprdrClientContext *cliprdr, const CLIPRDR_FORMAT_DATA_RESPONSE *r) {
     rssh_rdp *rdp = cliprdr->custom;
-    if (!(r->common.msgFlags & CB_RESPONSE_OK) || !r->requestedFormatData || r->common.dataLen < 2) {
-        return CHANNEL_RC_OK;
+    UINT32 format = rdp->requested_format;
+    rdp->requested_format = 0;
+    if (format && rdp->requested_generation == rdp->remote_generation
+        && (r->common.msgFlags & CB_RESPONSE_OK) && r->requestedFormatData) {
+        if (format == CF_UNICODETEXT && r->common.dataLen >= 2) {
+            size_t utf8_len = 0;
+            char *utf8 = ConvertWCharNToUtf8Alloc((const WCHAR *)r->requestedFormatData, r->common.dataLen / 2, &utf8_len);
+            if (utf8 && rdp->cb.remote_text) rdp->cb.remote_text(rdp->cb.ctx, utf8);
+            free(utf8);
+        } else if (format != CF_UNICODETEXT && rdp->cb.remote_files) {
+            rdp->remote_files_generation = rdp->remote_generation;
+            if (r->common.dataLen > FILE_LIST_LIMIT) {
+                rdp->cb.remote_files(rdp->cb.ctx, rdp->remote_generation, NULL, 0);
+            } else {
+                rdp->cb.remote_files(rdp->cb.ctx, rdp->remote_generation, r->requestedFormatData, r->common.dataLen);
+            }
+        }
     }
-    size_t utf8_len = 0;
-    char *utf8 = ConvertWCharNToUtf8Alloc((const WCHAR *)r->requestedFormatData, r->common.dataLen / 2, &utf8_len);
-    if (utf8) {
-        if (rdp->cb.remote_text) rdp->cb.remote_text(rdp->cb.ctx, utf8);
-        free(utf8);
-    }
-    return CHANNEL_RC_OK;
+    return request_next_format(rdp);
 }
 
 static UINT on_server_format_data_request(CliprdrClientContext *cliprdr, const CLIPRDR_FORMAT_DATA_REQUEST *r) {
@@ -194,11 +276,15 @@ static UINT on_server_format_data_request(CliprdrClientContext *cliprdr, const C
     CLIPRDR_FORMAT_DATA_RESPONSE response = { 0 };
     WCHAR *wide = NULL;
     size_t wide_len = 0;
-    pthread_mutex_lock(&rdp->queue_lock);
-    if (r->requestedFormatId == CF_UNICODETEXT && rdp->local_text) {
-        wide = ConvertUtf8ToWCharAlloc(rdp->local_text, &wide_len);
+    if (r->requestedFormatId == FILE_LIST_FORMAT && rdp->offered_files.data) {
+        response.common.msgFlags = CB_RESPONSE_OK;
+        rdp->offered_files_requested = 1;
+        response.common.dataLen = rdp->offered_files.length;
+        response.requestedFormatData = rdp->offered_files.data;
+        return cliprdr->ClientFormatDataResponse(cliprdr, &response);
     }
-    pthread_mutex_unlock(&rdp->queue_lock);
+    if (r->requestedFormatId == CF_UNICODETEXT && rdp->offered_text)
+        wide = ConvertUtf8ToWCharAlloc(rdp->offered_text, &wide_len);
     if (wide) {
         response.common.msgFlags = CB_RESPONSE_OK;
         response.common.dataLen = (UINT32)((wide_len + 1) * sizeof(WCHAR));   // with the terminating NUL
@@ -209,6 +295,59 @@ static UINT on_server_format_data_request(CliprdrClientContext *cliprdr, const C
     UINT rc = cliprdr->ClientFormatDataResponse(cliprdr, &response);
     free(wide);
     return rc;
+}
+
+static UINT on_file_request(CliprdrClientContext *cliprdr, const CLIPRDR_FILE_CONTENTS_REQUEST *request) {
+    rssh_rdp *rdp = cliprdr->custom;
+    CLIPRDR_FILE_CONTENTS_RESPONSE response = { 0 };
+    response.streamId = request->streamId;
+    response.common.msgFlags = CB_RESPONSE_FAIL;
+    BYTE size[8];
+    BYTE *range = NULL;
+    UINT32 index = request->listIndex;
+    // xrdp includes a zero clipDataId even without a negotiated clipboard lock.
+    if (rdp->offered_files_requested && (!request->haveClipDataId || request->clipDataId == 0)
+        && index < rdp->offered_files.count) {
+        int fd = rdp->offered_files.fds[index];
+        struct stat info;
+        if (request->dwFlags == FILECONTENTS_SIZE && (request->cbRequested == 8 || request->cbRequested == 0)
+            && (fd < 0 || fstat(fd, &info) == 0)) {
+            uint64_t length = fd < 0 ? 0 : (uint64_t)info.st_size;
+            for (size_t i = 0; i < sizeof(size); i++) size[i] = (BYTE)(length >> (i * 8));
+            response.common.msgFlags = CB_RESPONSE_OK;
+            response.cbRequested = sizeof(size);
+            response.requestedData = size;
+        } else if (fd >= 0 && request->dwFlags == FILECONTENTS_RANGE &&
+                   request->cbRequested <= FILE_CHUNK_LIMIT && request->nPositionHigh <= INT32_MAX) {
+            uint64_t offset = ((uint64_t)request->nPositionHigh << 32) | request->nPositionLow;
+            range = malloc(request->cbRequested ? request->cbRequested : 1);
+            ssize_t n = range ? pread(fd, range, request->cbRequested, (off_t)offset) : -1;
+            if (n >= 0) {
+                response.common.msgFlags = CB_RESPONSE_OK;
+                response.cbRequested = (UINT32)n;
+                response.requestedData = range;
+            }
+        }
+    }
+    UINT rc = cliprdr->ClientFileContentsResponse(cliprdr, &response);
+    free(range);
+    return rc;
+}
+
+static UINT on_file_response(CliprdrClientContext *cliprdr, const CLIPRDR_FILE_CONTENTS_RESPONSE *response) {
+    rssh_rdp *rdp = cliprdr->custom;
+    if (rdp->cb.remote_file_chunk) {
+        int ok = (response->common.msgFlags & CB_RESPONSE_OK) && response->cbRequested <= FILE_CHUNK_LIMIT;
+        rdp->cb.remote_file_chunk(rdp->cb.ctx, response->streamId, ok ? response->requestedData : NULL,
+                                  ok ? response->cbRequested : 0);
+    }
+    return CHANNEL_RC_OK;
+}
+
+static void send_file_request(rssh_rdp *rdp, UINT32 generation, CLIPRDR_FILE_CONTENTS_REQUEST *request) {
+    if (rdp->cliprdr && generation && generation == rdp->remote_files_generation &&
+        rdp->cliprdr->ClientFileContentsRequest(rdp->cliprdr, request) == CHANNEL_RC_OK) return;
+    if (rdp->cb.remote_file_chunk) rdp->cb.remote_file_chunk(rdp->cb.ctx, request->streamId, NULL, 0);
 }
 
 /// Takes over the cliprdr channel: from its ChannelConnected event, or (when that came first) looked up in
@@ -226,6 +365,10 @@ static void attach_cliprdr(rssh_rdp *rdp, rdpContext *context, CliprdrClientCont
     cliprdr->ServerFormatListResponse = on_server_format_list_response;
     cliprdr->ServerFormatDataRequest = on_server_format_data_request;
     cliprdr->ServerFormatDataResponse = on_server_format_data_response;
+    if (rdp->share_files) {
+        cliprdr->ServerFileContentsRequest = on_file_request;
+        cliprdr->ServerFileContentsResponse = on_file_response;
+    }
     rdp->cliprdr = cliprdr;
 }
 
@@ -480,6 +623,7 @@ rssh_rdp *rssh_rdp_new(const rssh_rdp_config *config, rssh_rdp_callbacks callbac
     rdp->width = config->width ? config->width : 1280;
     rdp->height = config->height ? config->height : 800;
     rdp->clipboard = config->clipboard;
+    rdp->share_files = rdp->clipboard && config->clipboard_files;
     rdp->quality = *config;
     rdp->quality.host = rdp->quality.username = rdp->quality.domain = rdp->quality.password = NULL;
     pthread_mutex_init(&rdp->queue_lock, NULL);
@@ -488,8 +632,26 @@ rssh_rdp *rssh_rdp_new(const rssh_rdp_config *config, rssh_rdp_callbacks callbac
     return rdp;
 }
 
+int rssh_rdp_add_drive(rssh_rdp *rdp, const char *name, const char *path) {
+    if (rdp->drive_count >= DRIVE_LIMIT || !name || !path || path[0] != '/') return 0;
+    char *drive_name = strdup(name);
+    char *drive_path = strdup(path);
+    if (!drive_name || !drive_path) {
+        free(drive_name);
+        free(drive_path);
+        return 0;
+    }
+    rdp->drives[rdp->drive_count].name = drive_name;
+    rdp->drives[rdp->drive_count++].path = drive_path;
+    return 1;
+}
+
 static BOOL apply_settings(rssh_rdp *rdp, rdpSettings *s) {
     BOOL ok = TRUE;
+    for (size_t i = 0; i < rdp->drive_count; i++) {
+        const char *params[] = { "drive", rdp->drives[i].name, rdp->drives[i].path };
+        ok &= freerdp_client_add_device_channel(s, 3, params);
+    }
     ok &= freerdp_settings_set_string(s, FreeRDP_ServerHostname, rdp->host);
     ok &= freerdp_settings_set_uint32(s, FreeRDP_ServerPort, rdp->port);
     if (rdp->username) ok &= freerdp_settings_set_string(s, FreeRDP_Username, rdp->username);
@@ -593,11 +755,18 @@ void rssh_rdp_stop(rssh_rdp *rdp) {
 
 void rssh_rdp_free(rssh_rdp *rdp) {
     if (!rdp) return;
+    for (size_t i = 0; i < rdp->drive_count; i++) {
+        free(rdp->drives[i].name);
+        free(rdp->drives[i].path);
+    }
     free(rdp->host);
     free(rdp->username);
     free(rdp->domain);
     wipe_free(rdp->password);
     wipe_free(rdp->local_text);
+    wipe_free(rdp->offered_text);
+    free_files(&rdp->local_files);
+    free_files(&rdp->offered_files);
     CloseHandle(rdp->wake);
     pthread_mutex_destroy(&rdp->queue_lock);
     pthread_mutex_destroy(&rdp->frame_lock);
@@ -650,9 +819,56 @@ void rssh_rdp_resize(rssh_rdp *rdp, uint32_t width, uint32_t height) {
 }
 
 void rssh_rdp_set_local_text(rssh_rdp *rdp, const char *utf8) {
+    if (!rdp->clipboard) return;
     pthread_mutex_lock(&rdp->queue_lock);
     wipe_free(rdp->local_text);
     rdp->local_text = dup_or_null(utf8);
+    free_files(&rdp->local_files);
+    rdp->offer_changed = 1;
     pthread_mutex_unlock(&rdp->queue_lock);
-    enqueue(rdp, (queued_event){ EV_OFFER_TEXT, 0, 0, 0 });
+    SetEvent(rdp->wake);
+}
+
+int rssh_rdp_set_local_files(rssh_rdp *rdp, const uint8_t *data, uint32_t length, const int *fds, uint32_t count) {
+    if (!rdp->share_files || !count || count > 4096 || length != 4 + count * 592) return 0;
+    clipboard_files files = { .data = malloc(length), .length = length, .fds = malloc(count * sizeof(int)) };
+    if (!files.data || !files.fds) {
+        free_files(&files);
+        return 0;
+    }
+    memcpy(files.data, data, length);
+    for (UINT32 i = 0; i < count; i++) {
+        files.fds[i] = fds[i] < 0 ? -1 : dup(fds[i]);
+        if (fds[i] >= 0 && files.fds[i] < 0) {
+            free_files(&files);
+            return 0;
+        }
+        files.count++;
+    }
+    pthread_mutex_lock(&rdp->queue_lock);
+    free_files(&rdp->local_files);
+    rdp->local_files = files;
+    wipe_free(rdp->local_text);
+    rdp->local_text = NULL;
+    rdp->offer_changed = 1;
+    pthread_mutex_unlock(&rdp->queue_lock);
+    SetEvent(rdp->wake);
+    return 1;
+}
+
+int rssh_rdp_request_file(rssh_rdp *rdp, uint32_t generation, uint32_t stream, uint32_t index,
+                         uint64_t offset, uint32_t count) {
+    if (!rdp->share_files || !stream || count > FILE_CHUNK_LIMIT || offset > INT64_MAX) return 0;
+    pthread_mutex_lock(&rdp->queue_lock);
+    int free_slot = rdp->file_request.streamId == 0;
+    if (free_slot) {
+        rdp->request_generation = generation;
+        rdp->file_request = (CLIPRDR_FILE_CONTENTS_REQUEST){
+            .streamId = stream, .listIndex = index, .dwFlags = count ? FILECONTENTS_RANGE : FILECONTENTS_SIZE,
+            .nPositionLow = (UINT32)offset, .nPositionHigh = (UINT32)(offset >> 32), .cbRequested = count ? count : 8
+        };
+    }
+    pthread_mutex_unlock(&rdp->queue_lock);
+    if (free_slot) SetEvent(rdp->wake);
+    return free_slot;
 }

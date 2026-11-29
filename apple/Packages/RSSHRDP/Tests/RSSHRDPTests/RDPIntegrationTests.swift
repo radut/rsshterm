@@ -187,6 +187,92 @@ struct RDPIntegrationTests {
         try await client.close()
     }
 
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["RSSH_RD_IT_RDP_FILES"] == "1",
+                   "requires the xrdp FUSE test rig"))
+    func filesTravelBothWaysThroughTheClipboard() async throws {
+        let fingerprint = try await firstFingerprint()
+        let (client, forwarder) = try await tunnel()
+        var options = RDPSession.Options()
+        options.clipboard = true
+        options.fileClipboard = true
+        let session = RDPSession(port: forwarder.localPort, login: login, pinnedCertificate: fingerprint, options: options)
+        defer { session.disconnect() }
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try manager.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: root) }
+        let payload = Data((0..<600_000).map { UInt8(truncatingIfNeeded: ($0 >> 13) ^ $0) })
+        let source = root.appendingPathComponent("client.txt")
+        try payload.write(to: source)
+        session.connect()
+        let ready = await collect(session) { Self.painted($0) }
+        #expect(Self.painted(ready))
+        try await Task.sleep(for: .seconds(2))
+        session.type("touch ~/.file-clipboard-test; sleep 3; echo clipboard-ready\n")
+        try await Task.sleep(for: .seconds(4))
+
+        try session.setLocalClipboardFiles([source])
+        try await Task.sleep(for: .seconds(1))
+        session.type(#"""
+        f=$(xclip -selection clipboard -t text/uri-list -o | head -1 | tr -d "\r" | sed "s|^file://||"); mkdir -p ~/clip-return; cp "$f" ~/clip-return/echo.txt && printf "file://%s/clip-return/echo.txt\r\n" "$HOME" | xclip -selection clipboard -t text/uri-list
+        """# + "\n")
+
+        let offer = await withTaskGroup(of: RDPRemoteFileOffer?.self) { group in
+            group.addTask {
+                for await offer in session.remoteFileOffers {
+                    if let offer { return offer }
+                }
+                return nil
+            }
+            group.addTask { try? await Task.sleep(for: .seconds(30)); return nil }
+            let value = await group.next() ?? nil
+            group.cancelAll()
+            return value
+        }
+        let received = try await #require(offer).paste(using: session, into: root)
+        let actual = try Data(contentsOf: received.appendingPathComponent("echo.txt"))
+        #expect(actual.count == payload.count)
+        #expect(actual.first == payload.first)
+        #expect(actual == payload)
+        session.disconnect()
+        await forwarder.close()
+        try await client.close()
+    }
+
+    #if os(macOS)
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["RSSH_RD_IT_RDP_FILES"] == "1",
+                   "requires the xrdp FUSE test rig"))
+    func selectedFolderMountsOnXrdpAndCanBeReadAndWritten() async throws {
+        let fingerprint = try await firstFingerprint()
+        let (client, forwarder) = try await tunnel()
+        let manager = FileManager.default
+        let directory = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try manager.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? manager.removeItem(at: directory) }
+        let contents = Data("Shared from the Mac\n".utf8)
+        try contents.write(to: directory.appendingPathComponent("input.txt"))
+        var options = RDPSession.Options()
+        options.drives = [RDPDrive(name: "Demo", url: directory)]
+        let session = RDPSession(port: forwarder.localPort, login: login, pinnedCertificate: fingerprint, options: options)
+        defer { session.disconnect() }
+        session.connect()
+        let ready = await collect(session) { Self.painted($0) }
+        #expect(Self.painted(ready))
+        try await Task.sleep(for: .seconds(3))
+        session.type("cp ~/thinclient_drives/Demo/input.txt ~/thinclient_drives/Demo/output.txt\n")
+
+        let output = directory.appendingPathComponent("output.txt")
+        for _ in 0..<30 {
+            if (try? Data(contentsOf: output)) == contents { break }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        #expect((try? Data(contentsOf: output)) == contents)
+        session.disconnect()
+        await forwarder.close()
+        try await client.close()
+    }
+    #endif
+
     @Test func typingChangesTheScreen() async throws {
         let fingerprint = try await firstFingerprint()
         let (client, forwarder) = try await tunnel()

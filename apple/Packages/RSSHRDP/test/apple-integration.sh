@@ -15,6 +15,7 @@
 #     MAC_DIR=~/git/projects/apple/rSSH   the checkout there to test (must hold FreeRDP.xcframework: fetch.sh)
 #     RIG_HOST=<this machine's address as the Mac sees it>: connect there instead of through the reverse forward
 #                                   (needs the published port open in this machine's firewall)
+#     FILES=1                        exercise file clipboard (requires Docker FUSE access)
 #     FILTER_TESTS=<regex>          only these tests (swift test --filter)
 #     UI=1                          also the app's RDPViewerUITests on the simulator (direct to xrdp: a second
 #                                   forward to the xrdp container); screenshots to SHOTS_OUT (default ./rdp-shots)
@@ -26,6 +27,10 @@ DOCKER="$HERE/../../RSSHRemoteDesktop/test/docker"
 MAC_HOST="${MAC_HOST:?set MAC_HOST=<user>@<mac>, or run make test-rdp-apple-it}"
 MAC_DIR="${MAC_DIR:-~/git/projects/apple/rSSH}"
 RIG_HOST="${RIG_HOST:-}"
+FILTER_ARG=""
+if [ -n "${FILTER_TESTS:-}" ]; then
+    printf -v FILTER_ARG " --filter %q" "$FILTER_TESTS"
+fi
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=8 "$MAC_HOST")
 RUN="rsshrdp-apple-it-$$"
 NET="$RUN-net"
@@ -52,11 +57,15 @@ docker build -q -t rsshrd-it-xrdp "$DOCKER/xrdp" >/dev/null
 docker network create "$NET" >/dev/null
 docker run -d --name "$RUN-sshd" --network "$NET" -p 127.0.0.1:0:22 \
     -e AUTHORIZED_KEY="$(cat "$WORK/id_ed25519.pub")" rsshrd-it-sshd >/dev/null
-docker run -d --name "$RUN-xrdp" --network "$NET" --network-alias xrdp -e RDP_PASSWORD="$RDP_PASSWORD" \
+RDP_ARGS=()
+if [ "${FILES:-0}" = 1 ]; then
+    RDP_ARGS=(--device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor=unconfined)
+fi
+docker run -d "${RDP_ARGS[@]}" --name "$RUN-xrdp" --network "$NET" --network-alias xrdp -e RDP_PASSWORD="$RDP_PASSWORD" \
     rsshrd-it-xrdp >/dev/null
 SSH_PORT="$(docker port "$RUN-sshd" 22/tcp | head -n1 | sed 's/.*://')"
 for _ in $(seq 1 30); do
-    docker exec "$RUN-xrdp" sh -c 'exec 3<>/dev/tcp/127.0.0.1/3389' 2>/dev/null && break
+    docker exec "$RUN-xrdp" bash -c 'exec 3<>/dev/tcp/127.0.0.1/3389' 2>/dev/null && break
     sleep 1
 done
 if [ -z "$RIG_HOST" ]; then
@@ -74,13 +83,13 @@ echo "==> rig: sshd on $RIG_HOST:$SSH_PORT (as the Mac sees it), xrdp behind it"
 
 VARS="RSSH_RD_IT_SSH_HOST=$RIG_HOST RSSH_RD_IT_SSH_PORT=$SSH_PORT RSSH_RD_IT_SSH_USER=tunnel RSSH_RD_IT_SSH_KEY=$MAC_KEY \
 RSSH_RD_IT_RDP_HOST=xrdp RSSH_RD_IT_RDP_PORT=3389 RSSH_RD_IT_RDP_USER=rdp RSSH_RD_IT_RDP_PASSWORD=$RDP_PASSWORD \
-WLOG_LEVEL=${WLOG_LEVEL:-ERROR}"
+RSSH_RD_IT_RDP_FILES=${FILES:-0} WLOG_LEVEL=${WLOG_LEVEL:-ERROR}"
 # The test lines and the issues, without the build chatter.
 FILTER="grep -aE '${EXTRA_GREP:-✔}|✔|✘|recorded an issue|events:|\\[ERROR\\]|error:|Executed|TEST (SUCCEEDED|FAILED)|Build complete|\\*\\* '"
 
 echo "==> macOS: swift test (FreeRDP.xcframework, macos slice)"
 "${SSH[@]}" "export PATH=/opt/homebrew/bin:\$PATH DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer;
-    cd $MAC_DIR/apple/Packages/RSSHRDP || exit 1; env $VARS swift test ${FILTER_TESTS:+--filter $FILTER_TESTS} >/tmp/$RUN-mac.log 2>&1; rc=\$?;
+    cd $MAC_DIR/apple/Packages/RSSHRDP || exit 1; env $VARS nice -n 10 swift test$FILTER_ARG >/tmp/$RUN-mac.log 2>&1; rc=\$?;
     $FILTER /tmp/$RUN-mac.log; rm -f /tmp/$RUN-mac.log; exit \$rc"
 
 if [ "${SIM:-0}" = 1 ]; then

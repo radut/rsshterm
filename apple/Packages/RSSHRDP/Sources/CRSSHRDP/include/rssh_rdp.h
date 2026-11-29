@@ -19,6 +19,8 @@ typedef struct {
     /// 2 = the system default arrow (rgba NULL for 1 and 2).
     void (*cursor)(void *ctx, int kind, const uint8_t *rgba, uint32_t width, uint32_t height, uint32_t hot_x,
                    uint32_t hot_y);
+    void (*remote_files)(void *ctx, uint32_t generation, const uint8_t *data, uint32_t count);
+    void (*remote_file_chunk)(void *ctx, uint32_t stream_id, const uint8_t *data, uint32_t count);
 } rssh_rdp_callbacks;
 
 typedef struct {
@@ -29,6 +31,7 @@ typedef struct {
     const char *password;   // NULL: none
     uint32_t width, height;
     int clipboard;          // 1: text clipboard both ways (cliprdr)
+    int clipboard_files;    // 1: enable streamed file clipboard alongside text
     // Quality (RDPQualityProfile): 0 leaves FreeRDP's defaults.
     uint32_t color_depth;   // 16 or 32
     uint32_t connection_type;   // CONNECTION_TYPE_* (7 = auto-detect)
@@ -37,6 +40,8 @@ typedef struct {
 } rssh_rdp_config;
 
 rssh_rdp *rssh_rdp_new(const rssh_rdp_config *config, rssh_rdp_callbacks callbacks);
+/// Registers a named drive before running the session.
+int rssh_rdp_add_drive(rssh_rdp *rdp, const char *name, const char *path);
 /// Connects and runs until the session ends or rssh_rdp_stop. Returns 0, or the FreeRDP error code.
 uint32_t rssh_rdp_run(rssh_rdp *rdp);
 /// From any thread.
@@ -69,5 +74,12 @@ int rssh_rdp_pointer_rgba(uint8_t *dst, uint32_t width, uint32_t height, uint32_
                           uint32_t xor_length, const uint8_t *and_mask, uint32_t and_length);
 /// Offers this device's clipboard text to the server (clipboard sharing on).
 void rssh_rdp_set_local_text(rssh_rdp *rdp, const char *utf8);
+
+/// Offers a descriptor list and one open file per index (-1 for a directory). The handles are duplicated.
+int rssh_rdp_set_local_files(rssh_rdp *rdp, const uint8_t *data, uint32_t length,
+                             const int *files, uint32_t count);
+/// Request a size (count 0) or range from one previously reported remote list.
+int rssh_rdp_request_file(rssh_rdp *rdp, uint32_t generation, uint32_t stream_id,
+                         uint32_t index, uint64_t offset, uint32_t count);
 
 #endif
