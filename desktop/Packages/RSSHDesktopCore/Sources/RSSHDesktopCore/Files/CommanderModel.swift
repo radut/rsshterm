@@ -209,7 +209,15 @@ public final class CommanderModel {
     /// "Open File Manager Here" from a terminal pane: the left pane shows the shell's folder on that place (OSC 7 or
     /// rSshD told us the folder); the right pane stays where it is.
     public func show(_ place: FilePlace, at directory: FilePath) async {
-        activeSide = .left
-        await left.switchTo(place, at: directory)
+        await show(place, at: directory, on: .left)
+    }
+
+    /// Points one side at `place` (at `directory`, else that place's home) and makes it the active side. A side that
+    /// already shows `place` keeps its folder when no directory is given.
+    public func show(_ place: FilePlace, at directory: FilePath?, on side: Side) async {
+        activeSide = side
+        let browser = pane(side)
+        if browser.place == place, directory == nil || directory == browser.path, browser.source != nil { return }
+        await browser.switchTo(place, at: directory)
     }
 }

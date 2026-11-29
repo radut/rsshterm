@@ -46,6 +46,8 @@ public final class FilePlaces {
     @ObservationIgnored public let document: any VaultDocument
     @ObservationIgnored private var open: [FilePlace: any FileSource] = [:]
     @ObservationIgnored private var custom: [String: (title: String, source: any FileSource)] = [:]
+    /// Servers that are not in the vault (a host typed after `ssh` in a local tab), connected on first use.
+    @ObservationIgnored private var adHoc: [String: (title: String, server: Server)] = [:]
     @ObservationIgnored private let local: any FileSource
     @ObservationIgnored private let opener: Opener?
 
@@ -60,15 +62,24 @@ public final class FilePlaces {
 
     /// The place picker's entries: this computer, the registered ones, then every saved server.
     public var places: [FilePlace] {
-        [.local] + custom.keys.sorted().map(FilePlace.custom) + document.vault.servers.map { .server($0.id) }
+        [.local] + Set(custom.keys).union(adHoc.keys).sorted().map(FilePlace.custom)
+            + document.vault.servers.map { .server($0.id) }
     }
 
     public func title(of place: FilePlace) -> String {
         switch place {
         case .local: "This Computer"
         case .server(let id): document.vault.servers.first { $0.id == id }?.name ?? "Server"
-        case .custom(let key): custom[key]?.title ?? key
+        case .custom(let key): custom[key]?.title ?? adHoc[key]?.title ?? key
         }
+    }
+
+    /// Makes `server` a place without saving it in the vault (a host typed after `ssh`, or a vault server logged in
+    /// as another user): SFTP through the vault's keys and pinned host keys, connected when a pane first shows it.
+    public func register(server: Server, title: String, for key: String) {
+        guard adHoc[key]?.server != server else { return }
+        adHoc[key] = (title, server)
+        forget(.custom(key))
     }
 
     /// Makes `source` a place (a terminal tab's SFTP on its own connection, S3, ...).
@@ -89,7 +100,10 @@ public final class FilePlaces {
         case .local:
             return local
         case .custom(let key):
-            guard let source = custom[key]?.source else { throw .failed("That place is no longer open.") }
+            if let source = custom[key]?.source { return source }
+            guard let server = adHoc[key]?.server else { throw .failed("That place is no longer open.") }
+            let source = try await connect(server, document.vault)
+            open[place] = source
             return source
         case .server(let id):
             let vault = document.vault

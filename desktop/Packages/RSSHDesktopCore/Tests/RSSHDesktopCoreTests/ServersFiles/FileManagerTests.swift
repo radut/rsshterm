@@ -273,3 +273,41 @@ import Testing
         #expect(!ShellDirectory(host: "web01", path: .root).isLocal(localHostName: "laptop"))
     }
 }
+
+/// A value a `@Sendable` test closure records into (the tests run it on one task at a time).
+private final class Box<T>: @unchecked Sendable {
+    var value: T
+    init(_ value: T) { self.value = value }
+}
+
+@MainActor @Suite(.serialized) struct OpenHerePlaceTests {
+    @Test func aServerOutsideTheVaultIsAPlaceConnectedOnFirstUse() async throws {
+        let remote = MemoryFileSource(id: "adhoc", displayName: "pi@nas", home: FilePath("/home/pi"))
+        await remote.seedDirectory(FilePath("/home/pi"))
+        let opened = Box<[Server]>([])
+        let places = FilePlaces(document: TestDocument(), local: MemoryFileSource(), opener: { server, _ in
+            opened.value.append(server)
+            return remote
+        })
+        let typed = Server(name: "pi@nas", host: "nas", username: "pi")
+        places.register(server: typed, title: "pi@nas", for: "ssh:pi@nas:22")
+        #expect(places.places.contains(.custom("ssh:pi@nas:22")) && places.title(of: .custom("ssh:pi@nas:22")) == "pi@nas")
+        let pane = FileBrowserModel(place: .custom("ssh:pi@nas:22"), places: places)
+        await pane.load()
+        #expect(pane.path == FilePath("/home/pi") && pane.error == nil)
+        #expect(opened.value.map(\.host) == ["nas"])
+        // Registered again unchanged: the open connection is kept.
+        places.register(server: typed, title: "pi@nas", for: "ssh:pi@nas:22")
+        _ = try await places.source(for: .custom("ssh:pi@nas:22"))
+        #expect(opened.value.count == 1)
+    }
+
+    @Test func openHereMovesTheRightSideAndKeepsItsFolderWhenNoneIsGiven() async {
+        let (commander, _, _) = await memoryCommander()
+        await commander.show(.custom("a"), at: FilePath("/docs/sub"), on: .right)
+        #expect(commander.right.place == .custom("a") && commander.right.path == FilePath("/docs/sub"))
+        #expect(commander.activeSide == .right && commander.left.path == FilePath("/docs"))
+        await commander.show(.custom("a"), at: nil, on: .right)
+        #expect(commander.right.path == FilePath("/docs/sub"))
+    }
+}
