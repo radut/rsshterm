@@ -229,10 +229,10 @@ curl -fsSL https://rssh-ea902a.gitlab.io/desktop/install.sh | sh -s -- --appimag
 ```
 
 Or download directly (Linux x86_64):
-[AppImage](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.2/rsshterm_1.0.2_linux_amd64.AppImage) ·
-[.deb](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.2/rsshterm_1.0.2_amd64.deb) ·
-[tarball](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.2/rsshterm_1.0.2_linux_amd64.tar.gz) ·
-checksums [`SHA256SUMS`](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.2/SHA256SUMS) ([signature](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.2/SHA256SUMS.asc)).
+[AppImage](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.3/rsshterm_1.0.3_linux_amd64.AppImage) ·
+[.deb](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.3/rsshterm_1.0.3_amd64.deb) ·
+[tarball](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.3/rsshterm_1.0.3_linux_amd64.tar.gz) ·
+checksums [`SHA256SUMS`](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.3/SHA256SUMS) ([signature](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.3/SHA256SUMS.asc)).
 
 ### Desktop: macOS
 
@@ -244,7 +244,7 @@ Developer ID and notarized by Apple, and updates itself. Or in Terminal:
 curl -fsSL https://rssh-ea902a.gitlab.io/desktop/install.sh | sh
 ```
 
-Checksum: in [`SHA256SUMS`](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.2/SHA256SUMS) ([signature](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.2/SHA256SUMS.asc)).
+Checksum: in [`SHA256SUMS`](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.3/SHA256SUMS) ([signature](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.3/SHA256SUMS.asc)).
 
 ### rSshD on your servers
 
@@ -264,10 +264,10 @@ sudo apt install rsshd
 `sh install.sh --uninstall` removes it; running tmux sessions are left alone. The app can also install it for you
 from the Server daemon sheet.
 
-Or download directly: .deb [x86_64](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.0/rsshd_1.0.0_amd64.deb) / [arm64](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.0/rsshd_1.0.0_arm64.deb) ·
-Linux tarball [x86_64](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.0/rsshd_1.0.0_linux_amd64.tar.gz) / [arm64](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.0/rsshd_1.0.0_linux_arm64.tar.gz) ·
-macOS tarball [Intel](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.0/rsshd_1.0.0_darwin_amd64.tar.gz) / [Apple silicon](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.0/rsshd_1.0.0_darwin_arm64.tar.gz) ·
-checksums [`SHA256SUMS`](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.0/SHA256SUMS) ([signature](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.0/SHA256SUMS.asc)).
+Or download directly: .deb [x86_64](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_amd64.deb) / [arm64](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_arm64.deb) ·
+Linux tarball [x86_64](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_linux_amd64.tar.gz) / [arm64](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_linux_arm64.tar.gz) ·
+macOS tarball [Intel](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_darwin_amd64.tar.gz) / [Apple silicon](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_darwin_arm64.tar.gz) ·
+checksums [`SHA256SUMS`](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/SHA256SUMS) ([signature](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/SHA256SUMS.asc)).
 
 [All releases on GitHub](https://github.com/radut/rsshterm/releases): versioned files, `SHA256SUMS` and signatures
 (key `3C2F847F5734F445076275DD5961ADF201732BAC`).
