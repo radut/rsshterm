@@ -1,68 +1,32 @@
-<div align="center">
+<p align="center"><img src="https://radut.github.io/rsshterm/media/icon.png" width="128" alt="rSshTerm icon"></p>
+<h1 align="center">rSshTerm</h1>
+<p align="center">
+  <b>The SSH terminal that keeps your keys in one vault and your sessions on the server.</b><br>
+  One app for Mac, iPhone, iPad and Linux, built from the same Swift code and opening the same encrypted vault.
+  Start a shell on the phone and pick it up at the desk: rSshD keeps it running on the server.
+</p>
+<p align="center">
+  <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_macos_universal.dmg"><b>Download for Mac</b></a> ·
+  <a href="#iphone--ipad"><b>iPhone &amp; iPad (coming soon)</b></a> ·
+  <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_amd64.deb"><b>Linux .deb</b></a> ·
+  <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_linux_amd64.AppImage"><b>AppImage</b></a> ·
+  <a href="#linux">install.sh</a> ·
+  <a href="#linux">apt</a> ·
+  <a href="#rsshd-on-your-servers">rSshD</a><br>
+  <a href="https://radut.github.io/rsshterm/">Website</a> ·
+  <a href="#keyboard">Keyboard</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#faq">FAQ</a>
+</p>
+<p align="center">macOS 15, iOS and iPadOS 18, Ubuntu 24.04 (or any distro with glibc 2.39 for the AppImage) or newer</p>
 
-<img src="https://radut.github.io/rsshterm/media/icon.png" width="96" height="96" alt="rSshTerm icon">
+<p align="center">
+  <img src="https://radut.github.io/rsshterm/media/ios-keyboard.gif" width="200" alt="Terminal with the on-screen keyboard: key row pages (F-keys, symbols, navigation), sticky Ctrl, chips">
+  <img src="https://radut.github.io/rsshterm/media/ios-files.gif" width="200" alt="Files: browser, the session's folder, two-pane Commander">
+  <img src="https://radut.github.io/rsshterm/media/mac-settings.png" width="381" alt="Mac: Settings for the terminal, the vault and SSH">
+</p>
 
-# rSshTerm
-
-**The SSH terminal that keeps your keys in one vault and your sessions on the server.**
-**On your iPhone and iPad, and on your Linux and Mac desktop**, from the same Swift code and the same vault.
-
-![iOS: coming soon](https://img.shields.io/badge/iOS-coming%20soon-8e8e93)
-[![Linux: apt · AppImage](https://img.shields.io/badge/Linux-apt%20·%20AppImage-e95420)](#desktop-linux)
-[![macOS: notarized DMG](https://img.shields.io/badge/macOS-notarized%20DMG-000000)](#desktop-macos)
-[![rSshD: server daemon](https://img.shields.io/badge/rSshD-apt%20·%20install.sh-6e56cf)](#rsshd-on-your-servers)
-[![Swift 6](https://img.shields.io/badge/Swift-6-f05138)](https://radut.github.io/rsshterm)
-
-[Website](https://radut.github.io/rsshterm/) · [Download](https://github.com/radut/rsshterm/releases/latest) · [Install](#install) · [Keyboard](#keyboard-shortcuts) · [Docs](#documentation)
-
-<img src="https://radut.github.io/rsshterm/media/ios-keyboard.gif" width="220" alt="Terminal with the on-screen keyboard: key row pages (F-keys, symbols, navigation), sticky Ctrl, chips">&nbsp;
-<img src="https://radut.github.io/rsshterm/media/ios-quick-connect.gif" width="220" alt="Quick Connect: hosts, user, key, save">&nbsp;
-<img src="https://radut.github.io/rsshterm/media/ios-files.gif" width="220" alt="Files: browser, the session's folder, two-pane Commander">
-
-<sub><b>iPhone &amp; iPad</b>: key row · Quick Connect · Files</sub>
-
-<img src="https://radut.github.io/rsshterm/media/linux-splits.gif" width="330" alt="Desktop: splits, then one command broadcast to every pane">&nbsp;
-<img src="https://radut.github.io/rsshterm/media/linux-jump.gif" width="330" alt="Desktop: the jump switcher over open shells and saved servers">
-
-<sub><b>Linux &amp; macOS</b>: splits and broadcast · jump switcher</sub>
-
-</div>
-
-## Two apps, one vault
-
-In your pocket and on your desk: the same servers, keys and sessions on the phone and the laptop. Start a shell on
-one, pick it up on the other.
-
-<table><tr>
-<td width="50%" valign="top">
-<img src="https://radut.github.io/rsshterm/media/ios-servers.png" width="200" alt="rSshTerm on iPhone: server list with folders">
-
-**rSshTerm for iPhone &amp; iPad**
-
-- Key row with symbol, navigation and F-key pages, sticky Ctrl/Alt
-- Quick Connect and network scan: an address to a saved server in four taps
-- SFTP and a two-pane Commander (phone, Files, S3, servers)
-- Face ID, iCloud vault sync to your Mac
-- Hardware keyboard shortcuts on iPad
-
-Coming soon · iOS &amp; iPadOS 18+
-</td>
-<td width="50%" valign="top">
-<img src="https://radut.github.io/rsshterm/media/mac-host-search.png" alt="rSshTerm on macOS: host search over the vault's servers">
-
-**rSshTerm for Linux &amp; macOS**
-
-- Tabs, splits and broadcast input to any set of panes
-- Host search (<kbd>⌘K</kbd>) and the jump switcher (<kbd>⌘J</kbd>)
-- Built-in agent: `ssh web1` in any local tab uses the vault key
-- VNC and Apple Screen Sharing over the same SSH connection; RDP on Linux
-- Touch ID on the Mac; signed self-update, apt or AppImage on Linux
-
-[Install on Linux](#desktop-linux) · [Download for Mac](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_macos_universal.dmg)
-</td>
-</tr></table>
-
-## Why rSshTerm
+## Features
 
 - **One vault, every device.** Passwords, keys and servers live in one AES-256-GCM vault. Each device opens it with
   its own key (Keychain, Secret Service); iCloud Keychain carries it to your other Apple devices, and a master
@@ -75,8 +39,6 @@ Coming soon · iOS &amp; iPadOS 18+
   between the phone, the Files app, S3 and any server, with a transfer queue.
 - **On the desktop: a real terminal.** Tabs, splits, broadcast input, a jump switcher and host search. `ssh web1` in
   any local tab just works: the built-in agent serves the vault's keys and writes the matching `ssh_config`.
-
-## Features
 
 ### Terminal and keyboard (iOS)
 
@@ -203,17 +165,23 @@ from SSH", and a login sheet only when one is needed.
 <td width="50%"><img src="https://radut.github.io/rsshterm/screens/desktop-linux/connect-picker.png" alt="Linux: How to connect, with SSH, VNC and Screen Sharing buttons"></td>
 </tr></table>
 
-### Coming next
-
-RDP on iOS, and the macOS app in the App Store.
-
 ## Install
 
-### iPhone and iPad
+### Mac
 
-rSshTerm for iPhone and iPad is **coming soon** to the App Store. Requires iOS & iPadOS 18+.
+[**Download rSshTerm for Mac**](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_macos_universal.dmg)
+(universal: Apple silicon and Intel, macOS 15+). Open the DMG and drag rSshTerm to Applications. It is signed with
+Developer ID and notarized by Apple, and updates itself. Or in Terminal:
 
-### Desktop: Linux
+```bash
+curl -fsSL https://rssh-ea902a.gitlab.io/desktop/install.sh | sh
+```
+
+### iPhone & iPad
+
+rSshTerm for iPhone and iPad is **coming soon** to the App Store (in review). Requires iOS and iPadOS 18+.
+
+### Linux
 
 One line on Debian/Ubuntu (adds the signed apt repo, so updates come with `apt`) or any other Linux (tarball in
 `~/.local/opt`):
@@ -229,22 +197,10 @@ curl -fsSL https://rssh-ea902a.gitlab.io/desktop/install.sh | sh -s -- --appimag
 ```
 
 Or download directly (Linux x86_64):
-[AppImage](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_linux_amd64.AppImage) ·
 [.deb](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_amd64.deb) ·
+[AppImage](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_linux_amd64.AppImage) ·
 [tarball](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_linux_amd64.tar.gz) ·
 checksums [`SHA256SUMS`](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/SHA256SUMS) ([signature](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/SHA256SUMS.asc)).
-
-### Desktop: macOS
-
-[**Download rSshTerm for Mac**](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_macos_universal.dmg)
-(universal: Apple silicon and Intel, macOS 15+). Open the DMG and drag rSshTerm to Applications. It is signed with
-Developer ID and notarized by Apple, and updates itself. Or in Terminal:
-
-```bash
-curl -fsSL https://rssh-ea902a.gitlab.io/desktop/install.sh | sh
-```
-
-Checksum: in [`SHA256SUMS`](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/SHA256SUMS) ([signature](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/SHA256SUMS.asc)).
 
 ### rSshD on your servers
 
@@ -269,10 +225,16 @@ Linux tarball [x86_64](https://github.com/radut/rsshterm/releases/download/rsshd
 macOS tarball [Intel](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_darwin_amd64.tar.gz) / [Apple silicon](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_darwin_arm64.tar.gz) ·
 checksums [`SHA256SUMS`](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/SHA256SUMS) ([signature](https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/SHA256SUMS.asc)).
 
-[All releases on GitHub](https://github.com/radut/rsshterm/releases): versioned files, `SHA256SUMS` and signatures
-(key `3C2F847F5734F445076275DD5961ADF201732BAC`).
+### Verify
 
-## Keyboard shortcuts
+Every release on [GitHub](https://github.com/radut/rsshterm/releases) carries versioned files, `SHA256SUMS` and its
+signature (key `3C2F847F5734F445076275DD5961ADF201732BAC`, [public key](https://rssh-ea902a.gitlab.io/rssh-archive-keyring.asc)):
+
+```bash
+gpg --verify SHA256SUMS.asc SHA256SUMS && sha256sum --ignore-missing -c SHA256SUMS
+```
+
+## Keyboard
 
 ### iPhone and iPad with a hardware keyboard
 
@@ -322,28 +284,56 @@ Commander: <kbd>Tab</kbd> switches panes; <kbd>F3</kbd> view, <kbd>F4</kbd> edit
 
 The bindings come from one table in the shared desktop core, so both apps stay in step.
 
-## Licence
+## Privacy
+
+rSshTerm collects no data: no account, no analytics, no crash reports, no tracking. SSH connections go straight from
+your device to your servers. The vault is encrypted on the device (AES-256-GCM) before it is stored anywhere, and is
+kept only on your devices, in your own private iCloud database or, if you turn it on, in your own Google Drive app
+folder. The desktop apps check for updates by downloading a public, signed version file; no identifier is sent.
+Details: [privacy policy](https://radut.github.io/rsshterm/privacy.html).
+
+Every screenshot and animation here shows demo data only (example.com hosts and documentation addresses).
+
+## FAQ
+
+**Do I need rSshD on my servers?** No. rSshTerm is a plain SSH client without it. rSshD adds kept sessions: the
+shell lives in tmux or screen on the server, so it survives the app closing or the network dropping, and you can
+resume it from another device.
+
+**Where is the vault stored, and who can open it?** On each device, sealed with AES-256-GCM, and optionally in your
+private iCloud database (Apple devices) or your Google Drive app folder (every platform). Each device opens it with its
+own key; iCloud Keychain or a master password lets a new device in. The developer never has access to it.
+
+**When is the iPhone and iPad app available?** Version 1.0.5 is in App Store review. Until then the Mac and Linux
+apps are available above.
+
+**Which remote desktops does it open?** VNC and Apple Screen Sharing on the Mac and Linux, RDP on the Mac, Linux and
+iPhone/iPad, tunnelled over the SSH connection or direct.
+
+**Is it open source?** rSshD, the Linux app, the desktop core and the shared Swift packages are, under the Apache
+License 2.0. See [Source and license](#source-and-license).
+
+**Where do I report a problem?** On the [issue tracker](https://github.com/radut/rsshterm/issues) or the
+[support page](https://radut.github.io/rsshterm/support.html).
+
+## Source and license
 
 rSshD, the Linux app, the desktop core and the shared Swift packages are open source under the
 [Apache License 2.0](https://github.com/radut/rsshterm/blob/main/LICENSE); their source is published at
 [github.com/radut/rsshterm](https://github.com/radut/rsshterm) (`rsshd/`, `desktop/`, `apple/Packages/`). The iPhone,
-iPad and Mac apps from the App Store are distributed under Apple's standard licence. Third-party code keeps its own
-licence; see the credits in each app and `THIRD_PARTY_NOTICES` in each package.
-
-[Website](https://radut.github.io/rsshterm/) · [Privacy](https://radut.github.io/rsshterm/privacy.html) ·
-[Support](https://radut.github.io/rsshterm/support.html)
-
-Every screenshot and animation here shows demo data only (example.com hosts and documentation addresses);.
-
-### Licences and trademarks
+iPad and Mac apps from the App Store are distributed under Apple's standard licence.
 
 rSshTerm and rSshD include open-source software, fonts and colour themes under their own licences: the list with the
 full licence texts is in every app (Settings › About › Acknowledgements on iPhone and iPad, rSshTerm ›
-Acknowledgements on the Mac, About › Legal on Linux) and in the `THIRD_PARTY_NOTICES` file of every package; it is
-generated from one list in this repository (`packaging/licenses/manifest.toml`).
+Acknowledgements on the Mac, About › Legal on Linux), in the `THIRD_PARTY_NOTICES` file of every package and on the
+[credits page](https://radut.github.io/rsshterm/credits.html).
+
+---
 
 Apple, iPhone, iPad, Mac, macOS, iCloud, Face ID, Touch ID and App Store are trademarks of Apple Inc., registered in
 the U.S. and other countries and regions. Swift is a trademark of Apple Inc. Google Drive is a trademark of Google LLC.
 Ubuntu and Launchpad are trademarks of Canonical Ltd. Linux® is the registered trademark of Linus Torvalds in the U.S.
 and other countries. Raspberry Pi is a trademark of Raspberry Pi Ltd. Other names are trademarks of their respective
 owners; rSshTerm is not affiliated with or endorsed by any of them.
+
+[Privacy](https://radut.github.io/rsshterm/privacy.html) · [Support](https://radut.github.io/rsshterm/support.html) · [Credits](https://radut.github.io/rsshterm/credits.html)
