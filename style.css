@@ -210,6 +210,8 @@ section[id] { scroll-margin-top: 64px; }
 .duo-card { display: flex; flex-direction: column; }
 .duo-card > div:last-child { display: flex; flex-direction: column; flex: 1; }
 .duo-card .btn { align-self: flex-start; margin-top: auto; }
+.duo-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: auto; }
+.duo-actions .btn { margin-top: 0; }
 .duo-shot { height: 300px; margin: 0 auto 20px; }
 .phone.duo-shot { width: 150px; padding: 6px; border-radius: 26px; }
 .phone.duo-shot img { border-radius: 20px; height: 100%; }
