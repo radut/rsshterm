@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>rSshTerm · SSH terminal with one vault and kept sessions</title>
+<title>rSshTerm · The SSH terminal that keeps your keys in one vault and your sessions on the server</title>
 <link rel="canonical" href="https://radut.github.io/rsshterm/">
 <meta name="description" content="rSshTerm: an SSH terminal for iPhone, iPad, Linux and macOS. One encrypted vault for every device, sessions kept on the server by rSshD, a keyboard made for shells.">
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#0b0b14">
+<meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta property="og:title" content="rSshTerm">
 <meta property="og:description" content="SSH terminal with one vault for every device and sessions that wait for you.">
 <meta property="og:image" content="media/ios-terminal-jb.png">
 <link rel="icon" href="favicon.png" type="image/png">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
@@ -21,14 +22,12 @@
   <div class="wrap">
     <a class="brand" href="#"><img src="media/icon.png" alt="" width="28" height="28">rSshTerm</a>
     <nav class="nav" aria-label="Sections">
-      <a href="#apps">Apps</a>
       <a href="#features">Features</a>
-      <a href="#desktop">Desktop</a>
-      <a href="#broadcast">Broadcast</a>
-      <a href="#sessions">rSshD</a>
-      <a href="#keyboard">Keyboard</a>
       <a href="#install">Install</a>
+      <a href="#keyboard">Keyboard</a>
+      <a href="#faq">FAQ</a>
     </nav>
+    <a class="btn primary small nav-dl" href="#download">Download</a>
     <button class="theme" type="button" aria-label="Switch light or dark theme">☀</button>
   </div>
 </header>
@@ -36,16 +35,16 @@
 <main>
 <section class="hero">
   <div class="wrap">
-    <span class="eyebrow"><b>●</b> Linux desktop 1.0.0 out now · macOS out now · iPhone and iPad coming soon</span>
     <h1>The SSH terminal that keeps <span>your keys in one vault</span> and your sessions on the server.</h1>
-    <p class="lede">rSshTerm is a fast, keyboard-first SSH client for iPhone, iPad, Linux and macOS, built from one Swift
-      codebase. Your servers and keys follow you to every device; rSshD keeps your shells alive between visits.</p>
+    <p class="lede">rSshTerm is a keyboard-first SSH client for Mac, iPhone, iPad and Linux: your servers and keys follow
+      you to every device, and rSshD keeps your shells alive between visits.</p>
     <div class="cta">
-      <a class="btn primary" href="#mobile">For iPhone &amp; iPad</a>
-      <a class="btn primary" href="#desktop-app">For Linux &amp; Mac</a>
-      <a class="btn" href="#keyboard">Keyboard shortcuts</a>
+      <a class="btn primary" href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_macos_universal.dmg"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.7c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9s-2-.9-3.4-.9c-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1ZM13.9 5c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.5-.7.8-1.2 2-1.1 3.1 1.2.1 2.4-.6 3.1-1.4Z"/></svg>Download for Mac</a>
+      <span class="btn" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>iPhone &amp; iPad (coming soon)</span>
+      <a class="btn" href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_amd64.deb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>Linux .deb</a>
+      <a class="btn" href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_linux_amd64.AppImage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>AppImage</a>
     </div>
-    <p class="platforms">Linux (apt · AppImage) and macOS (notarized DMG) now · iPhone · iPad coming soon</p>
+    <p class="platforms">macOS 15, iOS and iPadOS 18, Ubuntu 24.04 (or any distro with glibc 2.39 for the AppImage) or newer</p>
 
     <div class="showcase">
       <div class="phone">
@@ -86,24 +85,25 @@
             <li>Face ID, iCloud vault sync to your Mac</li>
             <li>Hardware keyboard shortcuts on iPad</li>
           </ul>
-          <span class="btn primary" aria-disabled="true">Coming soon</span>
+          <span class="btn primary" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>iPhone &amp; iPad (coming soon)</span>
           <p class="req">iOS &amp; iPadOS 18+</p>
         </div>
       </div>
       <div class="card duo-card" id="desktop-app">
         <div class="window duo-shot"><img src="media/mac-host-search.png" alt="rSshTerm on macOS: host search over the vault's servers" loading="lazy"></div>
         <div>
-          <h3>rSshTerm for Linux &amp; macOS</h3>
+          <h3>rSshTerm for Mac &amp; Linux</h3>
           <ul class="ticks">
             <li>Tabs, splits and broadcast input to any set of panes</li>
             <li>Host search (<kbd><span class="mod">⌘</span>K</kbd>) and the jump switcher (<kbd><span class="mod">⌘</span>J</kbd>)</li>
             <li>Built-in agent: <code>ssh web1</code> in any local tab uses the vault key</li>
-            <li>VNC and Apple Screen Sharing over the same SSH connection; RDP on Linux</li>
+            <li>VNC, Apple Screen Sharing and RDP over the same SSH connection</li>
             <li>Touch ID on the Mac; signed self-update</li>
           </ul>
           <div class="duo-actions">
-            <a class="btn primary" href="#install">Install on Linux</a>
-            <a class="btn primary" href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_macos_universal.dmg">Download for Mac</a>
+            <a class="btn primary" href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_macos_universal.dmg"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.7c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9s-2-.9-3.4-.9c-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1ZM13.9 5c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.5-.7.8-1.2 2-1.1 3.1 1.2.1 2.4-.6 3.1-1.4Z"/></svg>Download for Mac</a>
+            <a class="btn" href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_amd64.deb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>Linux .deb</a>
+            <a class="btn" href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_linux_amd64.AppImage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>AppImage</a>
           </div>
         </div>
       </div>
@@ -133,7 +133,7 @@
       <div class="card"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 12h3M14 12h3"/></svg><h3>Jump hosts</h3>
         <p>Reach servers behind a bastion: chain one or more saved servers as jump hosts, on the phone and the desktop.</p></div>
       <div class="card"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><h3>Remote desktop</h3>
-        <p>VNC and Apple Screen Sharing on Linux and macOS, RDP on Linux, tunnelled over the SSH connection you already have.</p></div>
+        <p>VNC and Apple Screen Sharing on the Mac and Linux, RDP on the Mac, Linux and iPhone, tunnelled over the SSH connection you already have.</p></div>
     </div>
   </div>
 </section>
@@ -334,6 +334,64 @@
   </div>
 </section>
 
+<section id="install" class="alt">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="kicker">Install</div>
+      <h2>Mac, iPhone &amp; iPad, Linux.</h2>
+      <p>Free on every platform. Every download is the versioned file of the latest release, listed with its checksum in
+        the release's signed <code>SHA256SUMS</code>.</p>
+    </div>
+    <div class="install">
+      <div class="card" id="install-mac">
+        <h3>Mac <span class="soon" data-release="desktop">1.0.5</span></h3>
+        <p><a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_macos_universal.dmg">Download the DMG</a>, open it and drag rSshTerm to
+          Applications. Signed with Developer ID, notarized by Apple, updates itself. Or in Terminal:</p>
+        <div class="snippet"><pre>curl -fsSL https://rssh-ea902a.gitlab.io/desktop/install.sh | sh</pre></div>
+        <p class="note">macOS 15 or newer, Apple silicon or Intel.</p>
+      </div>
+      <div class="card" id="install-iphone">
+        <h3>iPhone &amp; iPad</h3>
+        <p>Coming soon to the App Store (version 1.0.5 is in review).</p>
+        <p class="note">iOS and iPadOS 18 or newer.</p>
+      </div>
+      <div class="card" id="install-linux">
+        <h3>Linux <span class="soon" data-release="desktop">1.0.5</span></h3>
+        <p>Debian/Ubuntu get the signed apt repo (updates come with apt), other Linux a tarball.</p>
+        <div class="snippet"><pre>curl -fsSL https://rssh-ea902a.gitlab.io/desktop/install.sh | sh</pre></div>
+        <p class="note">AppImage (glibc 2.39+), updates itself:</p>
+        <div class="snippet"><pre>curl -fsSL https://rssh-ea902a.gitlab.io/desktop/install.sh | sh -s -- --appimage</pre></div>
+        <p class="note">Or download (x86_64; checksums in <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/SHA256SUMS"><code>SHA256SUMS</code></a>, <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/SHA256SUMS.asc">signature</a>):</p>
+        <div class="downloads">
+          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_amd64.deb">Linux .deb</a>
+          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_linux_amd64.AppImage">AppImage</a>
+          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_linux_amd64.tar.gz">Tarball</a>
+        </div>
+        <p class="note">Ubuntu 24.04 or newer for the .deb; any distro with glibc 2.39 for the AppImage.</p>
+      </div>
+      <div class="card" id="rsshd">
+        <h3>rSshD on your servers <span class="soon" data-release="rsshd">1.0.1</span></h3>
+        <p>Debian, Ubuntu, Raspberry Pi OS and macOS; a user service, updated with apt.</p>
+        <div class="snippet"><pre>curl -fsSLO https://rssh-ea902a.gitlab.io/install.sh &amp;&amp; sh install.sh</pre></div>
+        <p class="note">Ubuntu 24.04 and newer, from Launchpad:</p>
+        <div class="snippet"><pre>sudo add-apt-repository ppa:radut/rsshd &amp;&amp; sudo apt install rsshd</pre></div>
+        <p class="note"><code>sh install.sh --uninstall</code> removes it. The app can install it for you too.</p>
+        <p class="note">Or download (checksums in <a href="https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/SHA256SUMS"><code>SHA256SUMS</code></a>, <a href="https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/SHA256SUMS.asc">signature</a>):</p>
+        <div class="downloads">
+          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_amd64.deb">.deb x86_64</a>
+          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_arm64.deb">.deb arm64</a>
+          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_linux_amd64.tar.gz">Linux x86_64</a>
+          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_linux_arm64.tar.gz">Linux arm64</a>
+          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_darwin_amd64.tar.gz">macOS Intel</a>
+          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_darwin_arm64.tar.gz">macOS Apple silicon</a>
+        </div>
+      </div>
+    </div>
+    <p class="all-releases"><a href="https://github.com/radut/rsshterm/releases">All releases on GitHub</a> · verify a
+      download: <code>gpg --verify SHA256SUMS.asc SHA256SUMS &amp;&amp; sha256sum --ignore-missing -c SHA256SUMS</code></p>
+  </div>
+</section>
+
 <section id="keyboard">
   <div class="wrap">
     <div class="section-head">
@@ -424,66 +482,71 @@
   </div>
 </section>
 
-<section id="install" class="alt">
+<section id="faq" class="alt">
   <div class="wrap">
     <div class="section-head">
-      <div class="kicker">Install</div>
-      <h2>One line each.</h2>
-      <p>Everything is built and signed in CI; installers check checksums and signatures.</p>
+      <div class="kicker">FAQ</div>
+      <h2>Questions</h2>
     </div>
-    <div class="install">
-      <div class="card wide">
-        <h3>iPhone and iPad</h3>
-        <p>Coming soon to the App Store. Requires iOS &amp; iPadOS 18+.</p>
-      </div>
-      <div class="card">
-        <h3>Linux desktop <span class="soon" data-release="desktop">1.0.5</span></h3>
-        <p>Debian/Ubuntu get the signed apt repo (updates come with apt), other Linux a tarball.</p>
-        <div class="snippet"><pre>curl -fsSL https://rssh-ea902a.gitlab.io/desktop/install.sh | sh</pre></div>
-        <p class="note">AppImage (glibc 2.39+), updates itself:</p>
-        <div class="snippet"><pre>curl -fsSL https://rssh-ea902a.gitlab.io/desktop/install.sh | sh -s -- --appimage</pre></div>
-        <p class="note">Or download (Linux x86_64; checksums signed in <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/SHA256SUMS"><code>SHA256SUMS</code></a>):</p>
-        <div class="downloads">
-          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_linux_amd64.AppImage">AppImage</a>
-          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_amd64.deb">.deb</a>
-          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_linux_amd64.tar.gz">Tarball</a>
-        </div>
-        <p class="note">macOS 15+ (Apple silicon and Intel): signed with Developer ID, notarized, updates itself. Open
-          the DMG and drag rSshTerm to Applications.</p>
-        <div class="downloads">
-          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_macos_universal.dmg">Download for Mac (.dmg)</a>
-        </div>
-      </div>
-      <div class="card">
-        <h3>rSshD on your servers</h3>
-        <p>Debian, Ubuntu, Raspberry Pi OS and macOS; a user service, updated with apt.</p>
-        <div class="snippet"><pre>curl -fsSLO https://rssh-ea902a.gitlab.io/install.sh &amp;&amp; sh install.sh</pre></div>
-        <p class="note">Ubuntu 24.04 and newer, from Launchpad:</p>
-        <div class="snippet"><pre>sudo add-apt-repository ppa:radut/rsshd &amp;&amp; sudo apt install rsshd</pre></div>
-        <p class="note"><code>sh install.sh --uninstall</code> removes it. The app can install it for you too.</p>
-        <p class="note">Or download (checksums signed in <a href="https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/SHA256SUMS"><code>SHA256SUMS</code></a>):</p>
-        <div class="downloads">
-          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_amd64.deb">.deb x86_64</a>
-          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_arm64.deb">.deb arm64</a>
-          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_linux_amd64.tar.gz">Linux x86_64</a>
-          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_linux_arm64.tar.gz">Linux arm64</a>
-          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_darwin_amd64.tar.gz">macOS Intel</a>
-          <a class="btn small" href="https://github.com/radut/rsshterm/releases/download/rsshd-v1.0.1/rsshd_1.0.1_darwin_arm64.tar.gz">macOS Apple silicon</a>
-        </div>
-      </div>
+    <div class="faq">
+      <details>
+        <summary>Do I need rSshD on my servers?</summary>
+        <p>No. rSshTerm is a plain SSH client without it. rSshD adds kept sessions: the shell lives in tmux or screen
+          on the server, so it survives the app closing or the network dropping, and you can resume it from another
+          device.</p>
+      </details>
+      <details>
+        <summary>Where is the vault stored, and who can open it?</summary>
+        <p>On each device, sealed with AES-256-GCM, and optionally in your private iCloud database (Apple devices) or
+          your Google Drive app folder (every platform). Each device opens it with its own key; iCloud Keychain or a
+          master password lets a new device in. The developer never has access to it.</p>
+      </details>
+      <details>
+        <summary>When is the iPhone and iPad app available?</summary>
+        <p>Version 1.0.5 is in App Store review. Until then the Mac and Linux apps are available above.</p>
+      </details>
+      <details>
+        <summary>Which remote desktops does it open?</summary>
+        <p>VNC and Apple Screen Sharing on the Mac and Linux, RDP on the Mac, Linux, iPhone and iPad, tunnelled over the
+          SSH connection or direct.</p>
+      </details>
+      <details>
+        <summary>Is it open source?</summary>
+        <p>rSshD, the Linux app, the desktop core and the shared Swift packages are, under the Apache License 2.0:
+          <a href="https://github.com/radut/rsshterm">github.com/radut/rsshterm</a>.</p>
+      </details>
+      <details>
+        <summary>Does the app or this site collect data?</summary>
+        <p>No. No account, no analytics, no crash reports, no cookies. SSH connections go straight from your device to
+          your servers. Details in the <a href="privacy.html">privacy policy</a>.</p>
+      </details>
     </div>
-    <p class="all-releases"><a href="https://github.com/radut/rsshterm/releases">All releases on GitHub</a> · versioned files, <code>SHA256SUMS</code> and signatures.</p>
+  </div>
+</section>
+
+<section class="final" id="download">
+  <div class="wrap">
+    <img src="media/icon.png" alt="rSshTerm icon" width="96" height="96">
+    <h2>Get rSshTerm</h2>
+    <p class="platforms">macOS 15, iOS and iPadOS 18, Ubuntu 24.04 (or any distro with glibc 2.39 for the AppImage) or newer</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_macos_universal.dmg"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.7c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9s-2-.9-3.4-.9c-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1ZM13.9 5c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.5-.7.8-1.2 2-1.1 3.1 1.2.1 2.4-.6 3.1-1.4Z"/></svg>Download for Mac</a>
+      <span class="btn" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>iPhone &amp; iPad (coming soon)</span>
+      <a class="btn" href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_amd64.deb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>Linux .deb</a>
+      <a class="btn" href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_linux_amd64.AppImage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>AppImage</a>
+    </div>
   </div>
 </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <span>rSshTerm · rSshD · <a href="privacy.html">Privacy</a> · <a href="support.html">Support</a> · <a href="credits.html">Credits</a> · <a href="https://github.com/radut/rsshterm">Source</a> · <a href="https://github.com/radut/rsshterm/releases">Releases</a></span>
-    <span>Screens show demo data only (example.com, documentation addresses). No cookies, no analytics, no trackers.</span>
+    <span>rSshTerm · <a href="privacy.html">Privacy</a> · <a href="support.html">Support</a> · <a href="https://github.com/radut/rsshterm#source-and-license">Source</a> · <a href="https://github.com/radut/rsshterm/releases">Releases</a> · <a href="credits.html">Credits</a></span>
+    <span>Screens show demo data only. No analytics, no cookies, no trackers.</span>
+    <span class="tm">Apple, iPhone, iPad, Mac, macOS, iCloud, Face ID and Touch ID are trademarks of Apple Inc. Google Drive is a trademark of Google LLC. Ubuntu is a trademark of Canonical Ltd. Linux® is the registered trademark of Linus Torvalds. rSshTerm is not affiliated with or endorsed by any of them.</span>
   </div>
 </footer>
 
-<script src="main.js?v=2" defer></script>
+<script src="main.js?v=3" defer></script>
 </body>
 </html>

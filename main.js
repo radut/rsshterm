@@ -5,7 +5,7 @@
   if (stored === "light" || stored === "dark") root.dataset.theme = stored;
 
   const toggle = document.querySelector(".theme");
-  const current = () => root.dataset.theme || "dark";  // dark unless the visitor picked light
+  const current = () => root.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");  // the system unless the visitor picked one
   const label = () => { if (toggle) toggle.textContent = current() === "dark" ? "☀" : "☾"; };
   label();
   toggle?.addEventListener("click", () => {

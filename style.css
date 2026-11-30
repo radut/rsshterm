@@ -1,36 +1,60 @@
 /* rSshTerm product page. No external fonts, scripts or trackers: system font stacks only. */
+/* Shared presentation tokens (devops standard app-presentation.md, appendix), as is but for the four accent values.
+   Dark by default, light follows the system; the ☀/☾ button (main.js) pins one, via data-theme. */
 :root {
-  --bg: #0b0b14;
-  --bg-2: #12121f;
-  --card: #171728;
-  --line: #2a2a44;
-  --text: #ecebf7;
-  --muted: #a4a3bd;
-  --accent: #7c6cff;
-  --accent-2: #4f8dff;
-  --ok: #3ddc97;
-  --code-bg: #0f0f1c;
-  --shadow: 0 20px 60px rgb(0 0 0 / 45%);
-  --glow: radial-gradient(60% 50% at 50% 0%, rgb(124 108 255 / 28%), transparent 70%);
-  --radius: 16px;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Noto Sans", sans-serif;
-  --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --bg: #09090b; --bg-raised: #111114; --bg-card: #141418;
+  --line: #24242a; --line-strong: #34343c;
+  --text: #f4f4f5; --text-2: #d4d4d8; --muted: #a1a1aa; --faint: #71717a;
+  --accent: #7c6cff; --accent-text: #b4abff;                    /* rSshTerm */
+  --accent-soft: rgba(124, 108, 255, .14); --accent-glow: rgba(124, 108, 255, .20);  /* rSshTerm */
+  --nav-bg: rgba(9, 9, 11, .78); --btn-hover-line: #4a4a55; --on-primary: #0b0b0d; --primary-hover: #fff;
+  --tab-on: #1f1f25; --card-top: #15151b; --code-bg: #1c1c22;
+  --kbd-top: #26262d; --kbd-bottom: #1b1b20; --kbd-line: #3a3a44;
+  --radius: 14px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff; --bg-raised: #f4f4f5; --bg-card: #fafafa;
+    --line: #e4e4e7; --line-strong: #d4d4d8;
+    --text: #09090b; --text-2: #3f3f46; --muted: #52525b; --faint: #71717a;
+    --accent: #5b4bf0; --accent-text: #4636d4;                  /* rSshTerm */
+    --accent-soft: rgba(91, 75, 240, .10); --accent-glow: rgba(91, 75, 240, .12);  /* rSshTerm */
+    --nav-bg: rgba(255, 255, 255, .80); --btn-hover-line: #a1a1aa; --on-primary: #ffffff; --primary-hover: #27272a;
+    --tab-on: #e4e4e7; --card-top: #ffffff; --code-bg: #f4f4f5;
+    --kbd-top: #ffffff; --kbd-bottom: #f4f4f5; --kbd-line: #d4d4d8;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #09090b; --bg-raised: #111114; --bg-card: #141418;
+  --line: #24242a; --line-strong: #34343c;
+  --text: #f4f4f5; --text-2: #d4d4d8; --muted: #a1a1aa; --faint: #71717a;
+  --accent: #7c6cff; --accent-text: #b4abff;                    /* rSshTerm */
+  --accent-soft: rgba(124, 108, 255, .14); --accent-glow: rgba(124, 108, 255, .20);  /* rSshTerm */
+  --nav-bg: rgba(9, 9, 11, .78); --btn-hover-line: #4a4a55; --on-primary: #0b0b0d; --primary-hover: #fff;
+  --tab-on: #1f1f25; --card-top: #15151b; --code-bg: #1c1c22;
+  --kbd-top: #26262d; --kbd-bottom: #1b1b20; --kbd-line: #3a3a44;
   color-scheme: dark;
 }
 :root[data-theme="light"] {
-  --bg: #fbfbfe;
-  --bg-2: #f2f1fa;
-  --card: #ffffff;
-  --line: #e1e0ef;
-  --text: #17162b;
-  --muted: #5d5c78;
-  --accent: #5b4bf0;
-  --accent-2: #2f6fe6;
-  --ok: #138a5a;
-  --code-bg: #f4f3fb;
-  --shadow: 0 18px 50px rgb(40 30 120 / 14%);
-  --glow: radial-gradient(60% 50% at 50% 0%, rgb(91 75 240 / 16%), transparent 70%);
+    --bg: #ffffff; --bg-raised: #f4f4f5; --bg-card: #fafafa;
+    --line: #e4e4e7; --line-strong: #d4d4d8;
+    --text: #09090b; --text-2: #3f3f46; --muted: #52525b; --faint: #71717a;
+    --accent: #5b4bf0; --accent-text: #4636d4;                  /* rSshTerm */
+    --accent-soft: rgba(91, 75, 240, .10); --accent-glow: rgba(91, 75, 240, .12);  /* rSshTerm */
+    --nav-bg: rgba(255, 255, 255, .80); --btn-hover-line: #a1a1aa; --on-primary: #ffffff; --primary-hover: #27272a;
+    --tab-on: #e4e4e7; --card-top: #ffffff; --code-bg: #f4f4f5;
+    --kbd-top: #ffffff; --kbd-bottom: #f4f4f5; --kbd-line: #d4d4d8;
   color-scheme: light;
+}
+/* This page's own names for the shared tokens, and its extras (second accent for gradients, shadows). */
+:root {
+  --bg-2: var(--bg-raised); --card: var(--bg-card); --sans: var(--font); --ok: #22c55e;
+  --accent-2: #4f8dff;
+  --shadow: 0 20px 60px rgb(0 0 0 / 35%);
+  --glow: radial-gradient(60% 50% at 50% 0%, var(--accent-glow), transparent 70%);
 }
 
 * { box-sizing: border-box; }
@@ -40,7 +64,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 16px/1.6 var(--sans);
+  font: 16px/1.55 var(--sans);
   -webkit-font-smoothing: antialiased;
 }
 a { color: var(--accent); text-decoration: none; }
@@ -224,3 +248,40 @@ section[id] { scroll-margin-top: 64px; }
 .grid.shots.two { grid-template-columns: 1fr 1fr; align-items: start; }
 .grid.shots.two img { max-height: 420px; width: 100%; object-fit: contain; object-position: top; background: var(--card); }
 @media (max-width: 720px) { .grid.shots.two { grid-template-columns: 1fr; } }
+
+/* Presentation skeleton: header download button, button icons, FAQ, final call to action, footer notice */
+.btn svg { width: 17px; height: 17px; flex: none; }
+.top .nav-dl { margin-left: 4px; }
+.top .theme { flex: none; }
+@media (max-width: 720px) { .top .nav-dl { margin-left: auto; } .theme { margin-left: 0; } }
+.faq { max-width: 760px; }
+.faq details { border-top: 1px solid var(--line); padding: 18px 4px; }
+.faq details:last-child { border-bottom: 1px solid var(--line); }
+.faq summary { cursor: pointer; font-weight: 600; font-size: 17px; list-style: none; display: flex; justify-content: space-between; gap: 20px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; color: var(--faint); font-weight: 400; font-size: 22px; line-height: 1; }
+.faq details[open] summary::after { content: "−"; }
+.faq details p { color: var(--muted); margin: 12px 0 0; }
+.final { text-align: center; padding: 96px 0 88px; }
+.final img { width: 96px; height: 96px; margin: 0 auto 22px; border-radius: 22px; box-shadow: 0 20px 60px rgb(124 108 255 / 25%); }
+footer { color: var(--faint); }
+footer .tm { flex-basis: 100%; font-size: 13px; }
+
+/* Shared sizes (standard appendix): buttons, headings, sections, cards, fine print, nav */
+.top .wrap { gap: 22px; }
+.nav { gap: 22px; }
+.top { background: var(--nav-bg); }
+.btn { padding: 11px 20px; border-radius: 10px; font-size: 15px; font-weight: 600; border-color: var(--line-strong); }
+.btn:hover { border-color: var(--btn-hover-line); }
+.btn.small { padding: 7px 14px; font-size: 14px; border-radius: 10px; }
+h1 { font-size: clamp(40px, 7vw, 76px); letter-spacing: -.035em; line-height: 1.04; margin: 26px auto 20px; max-width: 900px; }
+h2 { font-size: clamp(30px, 4.4vw, 46px); letter-spacing: -.03em; line-height: 1.1; }
+.lede { font-size: clamp(17px, 2.1vw, 20px); }
+.kicker { color: var(--accent-text); font-size: 14px; font-weight: 600; letter-spacing: .02em; text-transform: none; }
+section { padding: 96px 0; }
+@media (max-width: 900px) { section { padding: 72px 0; } }
+.card { padding: 24px; border-radius: var(--radius); background: var(--bg-card); }
+.platforms, .note, .req { color: var(--faint); font-size: 14px; }
+footer { font-size: 14px; color: var(--faint); border-top: 1px solid var(--line); }
+.soon { color: var(--accent-text); background: var(--accent-soft); }
+.final img { box-shadow: 0 20px 60px var(--accent-glow); }
