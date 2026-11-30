@@ -161,9 +161,13 @@ extension Vault {
         guard let server = servers.first(where: { $0.id == serverID }) else { throw .unknownServer }
         var next = self
         for var screen in screensRelyingOnSSH(of: serverID) {
-            screen.transport = .direct
-            screen.tunnelServerID = nil
-            if Self.isLoopback(screen.host) { screen.host = server.host }
+            if screen.kind == .rdp {
+                screen.switchTransport(to: .direct, servers: servers)
+            } else {
+                screen.transport = .direct
+                screen.tunnelServerID = nil
+                if Self.isLoopback(screen.host) { screen.host = server.host }
+            }
             next = try next.updatingRemoteDesktop(screen)
         }
         return next
@@ -216,19 +220,33 @@ extension Vault {
     }
 
     static func isLoopback(_ host: String) -> Bool {
-        ["localhost", "127.0.0.1", "::1"].contains(host.lowercased())
+        let address = host.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if ["localhost", "localhost.", "::1", "[::1]"].contains(address) { return true }
+        let octets = address.split(separator: ".", omittingEmptySubsequences: false)
+        return octets.count == 4 && octets.first == "127" && octets.allSatisfy { UInt8($0) != nil }
     }
 }
 
 extension RemoteDesktop {
+    /// The Servers row already shows the SSH address. Include the direct address when the RDP service uses another host.
+    public func serverRowLabel(serverHost: String) -> String {
+        let label = ScreenService(kind).shortTitle
+        if kind == .rdp, !isTunnelled, host.caseInsensitiveCompare(serverHost) != .orderedSame {
+            return "\(label) \(host)"
+        }
+        return label
+    }
+
     /// A server's screen after the server was edited: same name and folder, and its host when it goes straight
     /// there. Screens of other servers come back unchanged.
-    func following(_ server: Server) -> RemoteDesktop {
+    func following(_ server: Server, previousHost: String) -> RemoteDesktop {
         guard serverID == server.id else { return self }
         var copy = self
         copy.name = server.name
         copy.groupID = server.groupID
-        if transport == .direct { copy.host = server.host }
+        if transport == .direct && (kind != .rdp || host.caseInsensitiveCompare(previousHost) == .orderedSame) {
+            copy.host = server.host
+        }
         return copy
     }
 }

@@ -36,7 +36,7 @@ extension Vault {
         for other in updated where other.id != server.id && !other.jumpHosts.isEmpty {
             try checkJumps(of: other, in: updated, only: server.id)
         }
-        return with(servers: updated, remoteDesktops: remoteDesktops.map { $0.following(server) })
+        return with(servers: updated, remoteDesktops: remoteDesktops.map { $0.following(server, previousHost: servers[index].host) })
     }
 
     public func deletingServers(_ ids: Set<UUID>) throws(VaultEditError) -> Vault {
@@ -47,9 +47,13 @@ extension Vault {
         guard users.isEmpty else { throw .usedAsJumpHost(users.map(\.name)) }
         // A server's own screens go with it; a screen saved elsewhere that tunnels through it blocks the delete.
         let kept = remoteDesktops.filter { !($0.serverID.map(ids.contains) ?? false) }
-        let tunnelled = kept.filter { $0.tunnelServerID.map(ids.contains) ?? false }.map(\.name)
+        let tunnelled = kept.filter { $0.isTunnelled && ($0.tunnelServerID.map(ids.contains) ?? false) }.map(\.name)
         guard tunnelled.isEmpty else { throw .serverInUse(tunnelled) }
-        return with(servers: servers.filter { !ids.contains($0.id) }, remoteDesktops: kept)
+        return with(servers: servers.filter { !ids.contains($0.id) }, remoteDesktops: kept.map { desktop in
+            var copy = desktop
+            if let tunnel = copy.tunnelServerID, ids.contains(tunnel) { copy.tunnelServerID = nil }
+            return copy
+        })
     }
 
     public func movingServer(_ id: UUID, toGroup groupID: UUID?) throws(VaultEditError) -> Vault {

@@ -59,8 +59,14 @@ public struct Vault: Codable, Hashable, Sendable {
         knownHosts = try c.decodeIfPresent([KnownHost].self, forKey: .knownHosts) ?? []
         agentDefaults = (try? c.decodeIfPresent(AgentForwardingDefaults.self, forKey: .agentDefaults)) ?? AgentForwardingDefaults()
         // One entry this build cannot read (a kind from a newer build) is left out, not the whole vault.
-        remoteDesktops = (try? c.decodeIfPresent([Lossy<RemoteDesktop>].self, forKey: .remoteDesktops))?
+        let desktops = (try? c.decodeIfPresent([Lossy<RemoteDesktop>].self, forKey: .remoteDesktops))?
             .compactMap(\.value) ?? []
+        let loadedServers = servers
+        remoteDesktops = desktops.map { desktop in
+            var migrated = desktop
+            migrated.migrateDirectAddress(servers: loadedServers)
+            return migrated
+        }
     }
 
     /// Like the synthesized encoding, but a vault with no remote desktops writes no `remoteDesktops` key, so it

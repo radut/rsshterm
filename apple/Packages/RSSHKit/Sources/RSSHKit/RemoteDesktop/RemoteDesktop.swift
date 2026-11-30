@@ -91,6 +91,8 @@ public struct RemoteDesktop: Codable, Hashable, Identifiable, Sendable {
     /// The screen's address as the tunnel server sees it ("localhost" is the SSH server itself); without a tunnel,
     /// as this device sees it.
     public var host: String
+    /// The address last used by the other transport.
+    public var alternateHost: String?
     public var port: Int
     /// macOS or Windows account; nil for a VNC password.
     public var username: String?
@@ -146,10 +148,48 @@ public struct RemoteDesktop: Codable, Hashable, Identifiable, Sendable {
         self.serverID = serverID
     }
 
+    public var displayTitle: String {
+        kind == .rdp && transport == .direct && name != host ? "\(name) · \(host)" : name
+    }
+
     public var isTunnelled: Bool { transport != .direct }
 
+    public mutating func switchTransport(to newTransport: Transport, servers: [Server]) {
+        if kind == .rdp, (transport == .direct) != (newTransport == .direct) {
+            let nextHost = alternateHost ?? (newTransport == .direct ? host : "localhost")
+            alternateHost = host
+            host = nextHost
+            transport = newTransport
+            if newTransport == .direct { migrateDirectAddress(servers: servers) }
+            else if tunnelServerID == nil { tunnelServerID = serverID }
+        } else {
+            transport = newTransport
+        }
+    }
+
+    mutating func migrateDirectAddress(servers: [Server]) {
+        guard kind == .rdp, transport == .direct, Vault.isLoopback(host),
+              let realHost = [serverID, tunnelServerID].compactMap({ id in
+                  servers.first { $0.id == id }?.host
+              }).first(where: { !$0.isEmpty && !Vault.isLoopback($0) }) else { return }
+        alternateHost = alternateHost ?? host
+        host = realHost
+    }
+
+    /// Preserve session updates to fields the editor did not change.
+    public func preservingSessionChanges(from current: Self, since baseline: Self) -> Self {
+        var edited = self
+        if username == baseline.username { edited.username = current.username }
+        if credentialID == baseline.credentialID { edited.credentialID = current.credentialID }
+        if resolution == baseline.resolution { edited.resolution = current.resolution }
+        if quality == baseline.quality { edited.quality = current.quality }
+        if orientation == baseline.orientation { edited.orientation = current.orientation }
+        edited.pinnedCertificate = current.pinnedCertificate
+        return edited
+    }
+
     private enum CodingKeys: String, CodingKey {
-        case id, name, kind, host, port, username, credentialID, groupID, tunnelServerID, domain, shareClipboard
+        case id, name, kind, host, alternateHost, port, username, credentialID, groupID, tunnelServerID, domain, shareClipboard
         case transport, pointerMode, askEveryTime, pinnedCertificate, serverID, keepSeparate, resolution, quality, orientation
     }
 
@@ -169,6 +209,7 @@ public struct RemoteDesktop: Codable, Hashable, Identifiable, Sendable {
                   pointerMode: c.lenient(PointerMode.self, .pointerMode) ?? .trackpad,
                   askEveryTime: c.lenient(Bool.self, .askEveryTime) ?? false,
                   serverID: c.lenient(UUID.self, .serverID))
+        alternateHost = c.lenient(String.self, .alternateHost)
         pinnedCertificate = c.lenient(String.self, .pinnedCertificate)
         keepSeparate = c.lenient(Bool.self, .keepSeparate) ?? false
         resolution = c.lenient(String.self, .resolution).map(RDPResolution.init(storageValue:)) ?? .matchDevice
@@ -182,6 +223,7 @@ public struct RemoteDesktop: Codable, Hashable, Identifiable, Sendable {
         try c.encode(name, forKey: .name)
         try c.encode(kind, forKey: .kind)
         try c.encode(host, forKey: .host)
+        try c.encodeIfPresent(alternateHost, forKey: .alternateHost)
         try c.encode(port, forKey: .port)
         try c.encodeIfPresent(username, forKey: .username)
         try c.encodeIfPresent(credentialID, forKey: .credentialID)
@@ -252,7 +294,7 @@ extension Vault {
 
     /// The remote desktops whose tunnel runs through this server.
     public func remoteDesktops(tunnelledThrough serverID: UUID) -> [RemoteDesktop] {
-        remoteDesktops.filter { $0.tunnelServerID == serverID }
+        remoteDesktops.filter { $0.isTunnelled && $0.tunnelServerID == serverID }
     }
 }
 

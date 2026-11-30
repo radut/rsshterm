@@ -80,7 +80,7 @@ public enum RemoteDesktopConnectPlan: Sendable, Equatable {
             return Resolution(login: RemoteDesktopLogin(username: user(username), password: password), saveOnSuccess: nil)
         case .typed(let username, let password, let save):
             let login = RemoteDesktopLogin(username: user(username), password: password)
-            guard save, !password.isEmpty else { return Resolution(login: login, saveOnSuccess: nil) }
+            guard (desktop.kind == .rdp || save), !password.isEmpty else { return Resolution(login: login, saveOnSuccess: nil) }
             let label = [login.username, desktop.name].compactMap { $0 }.joined(separator: "@")
             return Resolution(login: login, saveOnSuccess: Credential(label: label, kind: .password(password)))
         }

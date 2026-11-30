@@ -55,7 +55,7 @@ import Testing
         let direct = try start.switchingScreensToDirect(of: box.id)
         #expect(direct.screensRelyingOnSSH(of: box.id).isEmpty)
         let rdp = try #require(direct.service(.rdp, of: box.id))
-        #expect(rdp.transport == .direct && rdp.tunnelServerID == nil && rdp.host == "192.0.2.5")
+        #expect(rdp.transport == .direct && rdp.tunnelServerID == box.id && rdp.host == "192.0.2.5")
         let moved = try #require(direct.remoteDesktops.first { $0.id == lab.id })
         #expect(moved.transport == .direct && moved.host == "198.51.100.9")
         #expect(direct.remoteDesktops.first { $0.id == open.id } == open)

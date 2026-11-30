@@ -15,7 +15,7 @@ extension Vault {
         var checkedDesktop = try checked(desktop)
         // A pin belongs to the server it was taken from: another host or port starts over with a question.
         let old = remoteDesktops[index]
-        if old.host != checkedDesktop.host || old.port != checkedDesktop.port || old.tunnelServerID != checkedDesktop.tunnelServerID {
+        if old.host != checkedDesktop.host || old.port != checkedDesktop.port || old.transport != checkedDesktop.transport || old.tunnelServerID != checkedDesktop.tunnelServerID {
             checkedDesktop.pinnedCertificate = nil
         }
         updated[index] = checkedDesktop
@@ -33,6 +33,7 @@ extension Vault {
         var d = desktop
         d.name = d.name.trimmingCharacters(in: .whitespacesAndNewlines)
         d.host = d.host.trimmingCharacters(in: .whitespacesAndNewlines)
+        d.migrateDirectAddress(servers: servers)
         guard !d.name.isEmpty else { throw .emptyName }
         guard !d.host.isEmpty else { throw .invalidAddress(.emptyHost) }
         guard !d.host.contains(where: \.isWhitespace) else { throw .invalidAddress(.invalidHost) }

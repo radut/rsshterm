@@ -7,6 +7,45 @@ import Testing
     let key = Credential(label: "ed25519", kind: .privateKey(pem: OpenSSHKeyVectors.ed25519PEM, passphrase: nil))
     let bastion = Server(name: "bastion", host: "gw.example.net", username: "ops")
 
+    @Test func legacyDirectLoopbackMigratesWhenLoadingVault() throws {
+        let legacy = RemoteDesktop(name: "Lab", kind: .rdp, host: "127.0.0.1", serverID: bastion.id)
+        let explicit = RemoteDesktop(name: "Lab 2", kind: .rdp, host: "192.0.2.20", tunnelServerID: bastion.id,
+                                     transport: .direct)
+        let data = try JSONEncoder().encode(Vault(servers: [bastion], remoteDesktops: [legacy, explicit]))
+        let decoded = try JSONDecoder().decode(Vault.self, from: data)
+        let migrated = try #require(decoded.remoteDesktops.first)
+        #expect(migrated.host == bastion.host)
+        #expect(migrated.displayTitle.contains(bastion.host))
+        #expect(try decoded.route(for: migrated).target.host == bastion.host)
+        #expect(decoded.remoteDesktops.last == explicit)
+        #expect(migrated.serverRowLabel(serverHost: bastion.host) == "RDP")
+        #expect(explicit.serverRowLabel(serverHost: bastion.host) == "RDP 192.0.2.20")
+    }
+
+    @Test func switchingTransportsPreservesBothAddresses() {
+        var screen = RemoteDesktop(name: "Lab", kind: .rdp, host: "localhost", tunnelServerID: bastion.id)
+        screen.switchTransport(to: .direct, servers: [bastion])
+        #expect(screen.host == bastion.host)
+        screen.host = "192.0.2.20"
+        screen.switchTransport(to: .sshSeparate, servers: [bastion])
+        #expect(screen.host == "localhost")
+        screen.host = "screen.internal"
+        screen.switchTransport(to: .direct, servers: [bastion])
+        #expect(screen.host == "192.0.2.20")
+        screen.switchTransport(to: .sshShared, servers: [bastion])
+        #expect(screen.host == "screen.internal")
+    }
+
+    @Test func editingSSHServerLeavesAnExplicitDirectRDPAddressAlone() throws {
+        let screen = RemoteDesktop(name: "Lab", kind: .rdp, host: "192.0.2.20", serverID: bastion.id)
+        var renamed = bastion
+        renamed.name = "New name"
+        renamed.host = "other.example.net"
+        let vault = try Vault(servers: [bastion], remoteDesktops: [screen]).updatingServer(renamed)
+        #expect(vault.remoteDesktops.first?.host == screen.host)
+        #expect(vault.remoteDesktops.first?.name == renamed.name)
+    }
+
     // MARK: model
 
     @Test(arguments: [(RemoteDesktop.Kind.vnc, 5900), (.appleScreenSharing, 5900), (.rdp, 3389)])
