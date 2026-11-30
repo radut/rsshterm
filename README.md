@@ -58,7 +58,7 @@ Coming soon · iOS &amp; iPadOS 18+
 - VNC and Apple Screen Sharing over the same SSH connection; RDP on Linux
 - Touch ID on the Mac; signed self-update, apt or AppImage on Linux
 
-[Install on Linux](#desktop-linux) · [Download for Mac](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.4/rsshterm_1.0.4_macos_universal.dmg)
+[Install on Linux](#desktop-linux) · [Download for Mac](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_macos_universal.dmg)
 </td>
 </tr></table>
 
@@ -236,7 +236,7 @@ checksums [`SHA256SUMS`](https://github.com/radut/rsshterm/releases/download/des
 
 ### Desktop: macOS
 
-[**Download rSshTerm for Mac**](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.4/rsshterm_1.0.4_macos_universal.dmg)
+[**Download rSshTerm for Mac**](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_macos_universal.dmg)
 (universal: Apple silicon and Intel, macOS 15+). Open the DMG and drag rSshTerm to Applications. It is signed with
 Developer ID and notarized by Apple, and updates itself. Or in Terminal:
 
