@@ -74,6 +74,25 @@ final class FakeRemoteShell: RemoteShell, @unchecked Sendable {
 @Suite struct UploadDirectoryResolverTests {
     let marker = "6F1C2A4B-0000-4000-8000-00000000ABCD"
 
+    @Test func rsshdPaneWinsAndSkipsThePTYProbe() async {
+        let shell = FakeRemoteShell(probeOutput: "cwd:/login")
+        let directory = await UploadDirectoryResolver.resolve(reported: "file://box/old", marker: marker,
+                                                               shell: shell, rsshd: { "/tmp/work" })
+        #expect(directory == UploadDirectory(path: "/tmp/work", source: .rsshd))
+        #expect(shell.commands.isEmpty)
+    }
+
+    @Test(arguments: [nil, "relative", "/tmp/a\n", "/tmp/a⇥"] as [String?])
+    func missingOrInvalidRsshdPaneFallsBack(_ path: String?) async {
+        let shell = FakeRemoteShell(probeOutput: "cwd:/probe")
+        let directory = await UploadDirectoryResolver.resolve(reported: "file://box/osc", marker: marker,
+                                                               shell: shell, rsshd: { path })
+        #expect(directory == UploadDirectory(path: "/osc", source: .reported))
+        #expect(shell.commands.isEmpty)
+        let probed = await UploadDirectoryResolver.resolve(reported: nil, marker: marker, shell: shell, rsshd: { path })
+        #expect(probed == UploadDirectory(path: "/probe", source: .probed))
+    }
+
     @Test func theReportedFolderWinsAndNothingRuns() async {
         let shell = FakeRemoteShell(probeOutput: "cwd:/elsewhere\n")
         let dir = await UploadDirectoryResolver.resolve(reported: "file://box/srv/www", marker: marker, shell: shell)

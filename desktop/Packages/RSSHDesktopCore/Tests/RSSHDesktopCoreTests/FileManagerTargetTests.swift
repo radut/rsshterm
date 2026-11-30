@@ -29,9 +29,9 @@ import Testing
     @Test func sshPaneWithoutOSC7UsesTheFolderRsshdReports() {
         let t = target(.init(content: .ssh(serverID: sv1.id), daemonDirectory: "/srv/app"))
         #expect(t.remote == .server(sv1.id, user: nil, path: FilePath("/srv/app")))
-        // OSC 7 is newer than rsshd's poll: it wins.
+        // The daemon owns the pane and its report takes precedence.
         let both = target(.init(content: .ssh(serverID: sv1.id), osc7: "file://sv1/etc", daemonDirectory: "/srv/app"))
-        #expect(both.remote == .server(sv1.id, user: nil, path: FilePath("/etc")))
+        #expect(both.remote == .server(sv1.id, user: nil, path: FilePath("/srv/app")))
     }
 
     // MARK: local shell

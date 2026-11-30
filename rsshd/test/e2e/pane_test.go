@@ -3,6 +3,8 @@ package e2e
 import (
 	"encoding/json"
 	"fmt"
+	"os/exec"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -66,4 +68,21 @@ func (c *client) waitPane(id string, match func(map[string]any) bool, within tim
 			return nil
 		}
 	}
+}
+
+// A client opening Files before its subscription starts can ask status for the shell's new cwd.
+func TestPaneStatusAfterChangingDirectory(t *testing.T) {
+	e := newEnv(t, "")
+	e.serve()
+	c := e.rpc("files")
+	id := c.call("create", map[string]any{"cwd": "/tmp"})["id"].(string)
+	dest := t.TempDir()
+	if err := exec.Command("tmux", "-L", e.tmuxSock, "send-keys", "-t", "rssh-"+id,
+		"cd "+strconv.Quote(dest), "Enter").Run(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "status reports new shell directory", func() bool {
+		pane, _ := c.status(id)["pane"].(map[string]any)
+		return pane["cwd"] == dest
+	})
 }

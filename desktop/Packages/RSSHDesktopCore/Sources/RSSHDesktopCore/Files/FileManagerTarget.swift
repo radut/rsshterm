@@ -5,7 +5,7 @@ import RSSHKit
 /// on this computer (the local shell's folder when known, else home), the RIGHT pane on the server the pane is
 /// connected to, at the folder its shell last reported.
 ///
-/// - an SSH pane of the vault: that server, at its OSC 7 folder (else rsshd's folder of the session, else the login
+/// - an SSH pane of the vault: that server, at its rsshd pane folder (else OSC 7, else the login
 ///   user's home);
 /// - a local shell running `ssh user@host` (seen as its foreground process, its command, or an OSC 7 from another
 ///   host): the vault server with that host (by address, name or ssh alias; the one with the same user first; with
@@ -58,10 +58,12 @@ public struct FileManagerTarget: Equatable, Sendable {
                              sshContext: SSHResolveContext? = nil,
                              localHost: String = ProcessInfo.processInfo.hostName) -> FileManagerTarget {
         let osc7 = pane.osc7.flatMap { ShellDirectory.parse(osc7: $0) }
-        let daemonPath = pane.daemonDirectory.flatMap { $0.isEmpty ? nil : FilePath($0) }
+        let daemonPath = UploadDirectoryResolver.reportedDirectory(rsshd: pane.daemonDirectory, osc7: nil)
+            .map { FilePath($0.path) }
         switch pane.content {
         case .ssh(let id):
-            return FileManagerTarget(remote: .server(id, user: nil, path: osc7?.path ?? daemonPath))
+            return FileManagerTarget(remote: .server(id, user: nil, path: UploadDirectoryResolver.reportedDirectory(rsshd: pane.daemonDirectory, osc7: pane.osc7)
+                .map { FilePath($0.path) }))
         case .remoteDesktop(let id):
             guard let desktop = remoteDesktops.first(where: { $0.id == id }) else { return FileManagerTarget(remote: .pickServer) }
             return FileManagerTarget(remote: screenServer(desktop, servers: servers).map { .server($0, user: nil, path: nil) }
@@ -73,7 +75,7 @@ public struct FileManagerTarget: Equatable, Sendable {
             // ssh as the foreground process, else as the pane's own command (Quick Connect).
             let ssh = pane.foreground.flatMap(SSHCommandLine.parse) ?? command.flatMap(SSHCommandLine.parse)
             let context = sshContext ?? SSHResolveContext(config: SSHConfigHosts(text: ""), vault: [:])
-            let path = remoteDir?.path ?? daemonPath
+            let path = daemonPath ?? remoteDir?.path
             if let ssh {
                 let resolved = ssh.resolved(config: context.config, vault: context.vault)
                 let names = [resolved.host, ssh.destination, resolved.alias, resolved.server].compactMap { $0 }

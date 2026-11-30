@@ -7,6 +7,18 @@ extension Vault {
         servers.filter { $0.groupID == groupID }
     }
 
+    /// SFTP reaches the same vault folders in their saved order, including empty folders.
+    public func sftpServers(inGroup groupID: UUID?) -> [Server] {
+        servers(inGroup: groupID).filter(\.sshEnabled)
+    }
+
+    public func searchSFTPServers(_ query: String) -> [Server] {
+        servers.filter { server in
+            server.sshEnabled && [server.name, server.host, server.username, "\(server.username)@\(server.host)"]
+                .contains { $0.localizedCaseInsensitiveContains(query) }
+        }
+    }
+
     public func addingServer(_ server: Server) throws(VaultEditError) -> Vault {
         guard !servers.contains(where: { $0.id == server.id }) else { throw .duplicateID }
         try checkLinks(of: server)

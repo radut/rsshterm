@@ -13,6 +13,8 @@ public struct UploadDirectory: Equatable, Sendable {
     public enum Source: Equatable, Sendable {
         /// The shell reported it with OSC 7.
         case reported
+        /// The foreground pane reported by rsshd.
+        case rsshd
         /// Read from the shell's process on the server.
         case probed
         /// Nothing better known: the home directory.
@@ -29,11 +31,16 @@ public struct UploadDirectory: Equatable, Sendable {
 }
 
 /// Picks the upload folder: the shell's current directory, never `$HOME` while that can be found.
-/// 1. what the shell reported with OSC 7; 2. the cwd of the shell behind our PTY, read on a second channel
-/// (`ShellProbe`); 3. the home directory.
+/// Prefer rsshd's pane, then OSC 7, the shell process behind the PTY, and the login directory.
 public enum UploadDirectoryResolver {
-    public static func resolve(reported: String?, marker: String, shell: any RemoteShell) async -> UploadDirectory? {
-        if let path = RemotePath.directory(fromOSC7: reported) { return UploadDirectory(path: path, source: .reported) }
+    public static func reportedDirectory(rsshd: String?, osc7: String?) -> UploadDirectory? {
+        if let rsshd, RemotePath.isUsableDirectory(rsshd) { return UploadDirectory(path: rsshd, source: .rsshd) }
+        return RemotePath.directory(fromOSC7: osc7).map { UploadDirectory(path: $0, source: .reported) }
+    }
+
+    public static func resolve(reported: String?, marker: String, shell: any RemoteShell,
+                               rsshd: (@Sendable () async -> String?)? = nil) async -> UploadDirectory? {
+        if let directory = reportedDirectory(rsshd: await rsshd?(), osc7: reported) { return directory }
         if let script = ShellProbe.script(marker: marker), let output = try? await shell.run(script),
            let path = ShellProbe.directory(fromOutput: output), RemotePath.isUsableDirectory(path) {
             return UploadDirectory(path: path, source: .probed)

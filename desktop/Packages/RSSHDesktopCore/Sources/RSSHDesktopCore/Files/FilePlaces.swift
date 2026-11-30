@@ -62,8 +62,11 @@ public final class FilePlaces {
 
     /// The place picker's entries: this computer, the registered ones, then every saved server.
     public var places: [FilePlace] {
+        nonServerPlaces + document.vault.servers.map { .server($0.id) }
+    }
+
+    public var nonServerPlaces: [FilePlace] {
         [.local] + Set(custom.keys).union(adHoc.keys).sorted().map(FilePlace.custom)
-            + document.vault.servers.map { .server($0.id) }
     }
 
     public func title(of place: FilePlace) -> String {
