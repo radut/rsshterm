@@ -46,6 +46,25 @@ public final class RDPSession: @unchecked Sendable {
     /// notStarted → running → finished. The run thread retains the session, so `deinit` only ever sees
     /// notStarted (free the handle here) or finished (the thread freed it).
     private enum Lifecycle { case notStarted, running, finished }
+    public struct USBResult: Sendable {
+        public let request: UInt32
+        public enum Status: Int32, Sendable {
+            case changed = 1, failed = 0, channelUnavailable = -1, unplugged = -2, claimed = -3
+        }
+
+        public let status: Status
+    }
+
+    public var usbResults: AsyncStream<USBResult> { box.usb.stream }
+
+    @discardableResult
+    public func changeUSB(_ device: RDPUSBDevice, attach: Bool, request: UInt32) -> Bool {
+        lifecycle.withLock { state in
+            state == .running && rssh_rdp_usb_change(handle, request, device.id.bus, device.address,
+                                                       device.id.vendor, device.id.product, attach ? 1 : 0) != 0
+        }
+    }
+
     private let lifecycle = Mutex(Lifecycle.notStarted)
 
     /// `pinnedCertificate`: the entry's pin; nil means the first certificate is only reported, never accepted.
@@ -73,6 +92,11 @@ public final class RDPSession: @unchecked Sendable {
         callbacks.frame = { ctx, x, y, w, h in
             Unmanaged<Box>.fromOpaque(ctx!).takeUnretainedValue()
                 .continuation.yield(.updated(x: Int(x), y: Int(y), width: Int(w), height: Int(h)))
+        }
+        callbacks.usb_result = { context, request, result in
+            guard let context else { return }
+            let box = Unmanaged<Box>.fromOpaque(context).takeUnretainedValue()
+            box.usb.continuation.yield(.init(request: request, status: USBResult.Status(rawValue: result) ?? .failed))
         }
         callbacks.remote_text = { ctx, text in
             Unmanaged<Box>.fromOpaque(ctx!).takeUnretainedValue()
@@ -172,6 +196,7 @@ public final class RDPSession: @unchecked Sendable {
                 if rssh_rdp_is_auth_error(code) != 0 { continuation.yield(.authenticationFailed(reason: reason)) }
                 continuation.yield(.disconnected(reason: reason))
             }
+            box.usb.continuation.finish()
             continuation.finish()
             files.finish()
             lifecycle.withLock { state in
@@ -348,6 +373,7 @@ public final class RDPSession: @unchecked Sendable {
     // MARK: callbacks
 
     final class Box: @unchecked Sendable {
+        let usb = AsyncStream.makeStream(of: USBResult.self)
         let continuation: AsyncStream<RDPSessionEvent>.Continuation
         let files: RDPClipboardState
         let pinned: String?

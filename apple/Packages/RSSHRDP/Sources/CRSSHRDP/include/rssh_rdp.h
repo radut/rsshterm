@@ -21,6 +21,7 @@ typedef struct {
                    uint32_t hot_y);
     void (*remote_files)(void *ctx, uint32_t generation, const uint8_t *data, uint32_t count);
     void (*remote_file_chunk)(void *ctx, uint32_t stream_id, const uint8_t *data, uint32_t count);
+    void (*usb_result)(void *ctx, uint32_t request, int result);
 } rssh_rdp_callbacks;
 
 typedef struct {
@@ -45,10 +46,14 @@ int rssh_rdp_add_drive(rssh_rdp *rdp, const char *name, const char *path);
 typedef struct {
     uint16_t vendor, product;
     uint8_t bus, address, port_count, ports[8];
-    char name[128];
+    char name[128], serial[128];
+    int claimed, storage;
 } rssh_rdp_usb_device;
 
 int rssh_rdp_supports_usb(void);
+int rssh_rdp_usb_change(rssh_rdp *rdp, uint32_t request, uint8_t bus, uint8_t address,
+                        uint16_t vendor, uint16_t product, int attach);
+void rssh_rdp_usb_watch(void (*changed)(void *), void *context);
 uint32_t rssh_rdp_usb_devices(rssh_rdp_usb_device *devices, uint32_t capacity);
 int rssh_rdp_add_usb(rssh_rdp *rdp, uint8_t bus, uint8_t address);
 /// Connects and runs until the session ends or rssh_rdp_stop. Returns 0, or the FreeRDP error code.
