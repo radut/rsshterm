@@ -229,10 +229,10 @@ curl -fsSL https://rssh-ea902a.gitlab.io/desktop/install.sh | sh -s -- --appimag
 ```
 
 Or download directly (Linux x86_64):
-[AppImage](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.4/rsshterm_1.0.4_linux_amd64.AppImage) ·
-[.deb](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.4/rsshterm_1.0.4_amd64.deb) ·
-[tarball](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.4/rsshterm_1.0.4_linux_amd64.tar.gz) ·
-checksums [`SHA256SUMS`](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.4/SHA256SUMS) ([signature](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.4/SHA256SUMS.asc)).
+[AppImage](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_linux_amd64.AppImage) ·
+[.deb](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_amd64.deb) ·
+[tarball](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_linux_amd64.tar.gz) ·
+checksums [`SHA256SUMS`](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/SHA256SUMS) ([signature](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/SHA256SUMS.asc)).
 
 ### Desktop: macOS
 
@@ -244,7 +244,7 @@ Developer ID and notarized by Apple, and updates itself. Or in Terminal:
 curl -fsSL https://rssh-ea902a.gitlab.io/desktop/install.sh | sh
 ```
 
-Checksum: in [`SHA256SUMS`](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.4/SHA256SUMS) ([signature](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.4/SHA256SUMS.asc)).
+Checksum: in [`SHA256SUMS`](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/SHA256SUMS) ([signature](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/SHA256SUMS.asc)).
 
 ### rSshD on your servers
 
