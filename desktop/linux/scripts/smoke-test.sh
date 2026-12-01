@@ -333,8 +333,11 @@ shot terminal-theme
 keys Escape
 keys Escape
 action check-updates
-sleep 1
+# The check goes over the network: close its answer only once it is shown, else it opens later over the window
+# and takes the keys typed after it (a busy runner made "sleep 4" below land in it).
+wait_for "Check for Updates answered" '"dialog":"(rSshTerm|Could not|Update)' 30
 keys Escape
+wait_for "the update dialog closed" '"dialog":""' 5
 
 echo "== another login after a refused one"
 keys ctrl+shift+k

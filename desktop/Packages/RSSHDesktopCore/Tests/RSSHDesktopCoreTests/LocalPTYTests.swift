@@ -55,6 +55,16 @@ func collect(_ pty: LocalPTY, timeout: Duration = .seconds(10), until: @escaping
         #expect(await pty.waitForExit() == .exited(0))
     }
 
+    /// A child that closes its terminal before it exits (as cat does on its way out) keeps its own exit status: the
+    /// output ends, but the master stays open until the child is reaped, so no hangup kills it in between.
+    @Test func closingStdioBeforeExitKeepsTheExitStatus() async throws {
+        let pty = try LocalPTY.spawn(config(["sh", "-c", "echo bye; exec 0<&- 1>&- 2>&-; sleep 0.3; exit 5"]))
+        #expect(await collect(pty).contains("bye"))
+        let status = await pty.waitForExit()
+        #expect(status == .exited(5))
+        #expect(throws: PTYError.closed) { try pty.write(Data("x".utf8)) }
+    }
+
     @Test func initialSizeAndResize() async throws {
         let first = try LocalPTY.spawn(config(["stty", "size"], rows: 33, cols: 101))
         #expect(await collect(first).contains("33 101"))

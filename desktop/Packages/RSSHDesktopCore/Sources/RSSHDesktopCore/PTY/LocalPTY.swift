@@ -77,13 +77,18 @@ public enum ExitStatus: Equatable, Sendable {
     }
 }
 
-/// The master fd, shared by the reader thread and the PTY. Only the reader closes it (when output ends or after
-/// `close()`), and writes and resizes run under the same lock and refuse once it is closing, so no call ever uses
-/// a closed (or reused) descriptor.
+/// The master fd, shared by the reader thread and the PTY. Writes and resizes run under the lock and refuse once
+/// the PTY is closing, so no call ever uses a closed (or reused) descriptor. The fd itself is closed once the
+/// reader stopped and either `close()` was asked for or the child was reaped: closing the master while the child
+/// still runs hangs up its terminal, and a child that closed its stdio on the way out (cat, every coreutils
+/// program) would be killed by that SIGHUP instead of exiting with its own status.
 private final class MasterChannel: Sendable {
     private struct State {
         var fd: Int32
         var closing = false
+        var closeRequested = false
+        var readerDone = false
+        var childReaped = false
     }
     private let state: Mutex<State>
     let readFD: Int32
@@ -95,16 +100,35 @@ private final class MasterChannel: Sendable {
 
     var isClosing: Bool { state.withLock { $0.closing } }
 
-    func requestClose() { state.withLock { $0.closing = true } }
+    func requestClose() {
+        state.withLock { s in
+            s.closing = true
+            s.closeRequested = true
+            Self.closeIfDone(&s)
+        }
+    }
 
     /// Called by the reader thread only, after its last read.
-    func closeFromReader() {
+    func readerFinished() {
         state.withLock { s in
-            guard s.fd >= 0 else { return }
-            _ = Glibc_close(s.fd)
-            s.fd = -1
+            s.readerDone = true
             s.closing = true
+            Self.closeIfDone(&s)
         }
+    }
+
+    /// Called by the waiter thread once waitpid returned.
+    func childExited() {
+        state.withLock { s in
+            s.childReaped = true
+            Self.closeIfDone(&s)
+        }
+    }
+
+    private static func closeIfDone(_ s: inout State) {
+        guard s.fd >= 0, s.readerDone, s.closeRequested || s.childReaped else { return }
+        _ = Glibc_close(s.fd)
+        s.fd = -1
     }
 
     func withOpenFD<R>(_ body: (Int32) throws(PTYError) -> R) throws(PTYError) -> R {
@@ -156,6 +180,7 @@ public final class LocalPTY: Sendable {
         Thread.detachNewThread { [weak pty, pid = childPID] in
             var status: Int32 = 0
             while waitpid(pid, &status, 0) < 0, errno == EINTR {}
+            channel.childExited()
             pty?.finish(ExitStatus(waitStatus: status))
         }
         return pty
@@ -177,7 +202,7 @@ public final class LocalPTY: Sendable {
                 break // 0: EOF; EIO on Linux once the last slave fd closed
             }
         }
-        channel.closeFromReader()
+        channel.readerFinished()
         continuation.finish()
     }
 

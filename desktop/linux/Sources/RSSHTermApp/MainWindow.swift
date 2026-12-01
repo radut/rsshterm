@@ -737,6 +737,14 @@ final class MainWindow {
             "picking": picking != nil,
             "dragPoints": dragPoints(),
             "dragging": app.dragged != nil,
+            "dialog": dialogHeading,
         ]
+    }
+
+    /// The heading of the alert open over this window, "" when none (the smoke test waits for it to come and go).
+    private var dialogHeading: String {
+        guard let dialog = adw_application_window_get_visible_dialog(cast(window)),
+              g_type_check_instance_is_a(cast(dialog), adw_alert_dialog_get_type()) != 0 else { return "" }
+        return string(adw_alert_dialog_get_heading(cast(dialog)))
     }
 }
