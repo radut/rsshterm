@@ -7,7 +7,7 @@
 </p>
 <p align="center">
   <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_macos_universal.dmg"><b>Download for Mac</b></a> ·
-  <a href="#iphone--ipad"><b>iPhone &amp; iPad (coming soon)</b></a> ·
+  <a href="https://apps.apple.com/app/id6838664455"><b>iPhone &amp; iPad (App Store)</b></a> ·
   <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_amd64.deb"><b>Linux .deb</b></a> ·
   <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_linux_amd64.AppImage"><b>AppImage</b></a> ·
   <a href="#linux">install.sh</a> ·
@@ -179,7 +179,7 @@ curl -fsSL https://rssh-ea902a.gitlab.io/desktop/install.sh | sh
 
 ### iPhone & iPad
 
-rSshTerm for iPhone and iPad is **coming soon** to the App Store (in review). Requires iOS and iPadOS 18+.
+Get rSshTerm for iPhone and iPad from the [App Store](https://apps.apple.com/app/id6838664455). Requires iOS and iPadOS 18+.
 
 ### Linux
 
@@ -304,8 +304,8 @@ resume it from another device.
 private iCloud database (Apple devices) or your Google Drive app folder (every platform). Each device opens it with its
 own key; iCloud Keychain or a master password lets a new device in. The developer never has access to it.
 
-**When is the iPhone and iPad app available?** Version 1.0.5 is in App Store review. Until then the Mac and Linux
-apps are available above.
+**Where do I get the iPhone and iPad app?** From the [App Store](https://apps.apple.com/app/id6838664455), free. The Mac and Linux apps are
+available above.
 
 **Which remote desktops does it open?** VNC and Apple Screen Sharing on the Mac and Linux, RDP on the Mac, Linux and
 iPhone/iPad, tunnelled over the SSH connection or direct.
