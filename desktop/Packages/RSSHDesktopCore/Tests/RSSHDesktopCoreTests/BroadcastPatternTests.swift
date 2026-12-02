@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import RSSHDesktopCore
+import RSSHKit
 
 @Suite struct BroadcastPatternTests {
     let p = BroadcastPattern.standard
@@ -14,16 +15,55 @@ import Testing
         #expect(p.stripeWidth(lineHeight: 0) >= 8) // a lineless pane still gets visible bands
     }
 
-    /// Over black the dark tone comes out deep red (about #5C1212 to #6B1515); over white the light tone is a pale
-    /// red that keeps text readable.
+    /// iTerm2's colours: an opaque deep red band on dark themes (#561414, the gaps stay the theme's black), a pale
+    /// red on light ones; white text stays far above WCAG AA on the dark band.
     @Test func deepRedOnDarkPaleRedOnLight() {
-        let dark = p.tone(darkBackground: true).over(red: 0, green: 0, blue: 0)
-        #expect((0x5c...0x6b).contains(Int((dark.red * 255).rounded())))
-        #expect((0x10...0x16).contains(Int((dark.green * 255).rounded())))
-        #expect((0x10...0x16).contains(Int((dark.blue * 255).rounded())))
-        let light = p.tone(darkBackground: false).over(red: 1, green: 1, blue: 1)
-        #expect(light.red > 0.98 && (0.82...0.93).contains(light.green) && (0.82...0.93).contains(light.blue))
-        #expect(BroadcastPattern.luminance(red: light.red, green: light.green, blue: light.blue) > 0.6)
+        let black = BroadcastPattern.RGB.black, white = BroadcastPattern.RGB.white
+        #expect(p.band(background: black, foreground: white).hex == "#561414")
+        #expect(p.band(backgroundHex: "#000000", foregroundHex: "#D8DEE6").hex == "#561414")
+        #expect(BroadcastPattern.contrast(white, p.dark) > 13)
+        let pale = p.band(background: white, foreground: black)
+        #expect(pale.hex == "#FFDCDC")
+        #expect(pale.luminance > 0.6)
+        #expect(BroadcastPattern.contrast(black, pale) > 15)
+        // Unparseable theme colours: the black default.
+        #expect(p.band(backgroundHex: "nonsense", foregroundHex: "nonsense").hex == "#561414")
+    }
+
+    /// Every bundled theme: its text keeps at least 4.5:1 on the band (or, for a theme under that on its own
+    /// background, no less than it has there); on dark themes white text keeps 4.5:1 too.
+    @Test func everyBundledThemeKeepsItsTextReadableOnTheBand() {
+        #expect(TerminalColorSchemes.all.count > 50)
+        for scheme in TerminalColorSchemes.all {
+            guard let bg = BroadcastPattern.RGB(hex: scheme.background),
+                  let fg = BroadcastPattern.RGB(hex: scheme.foreground) else {
+                Issue.record("\(scheme.id): colours do not parse")
+                continue
+            }
+            let band = p.band(background: bg, foreground: fg)
+            let need = min(4.5, BroadcastPattern.contrast(fg, bg))
+            #expect(BroadcastPattern.contrast(fg, band) >= need - 0.001,
+                    "\(scheme.id): \(scheme.foreground) on band \(band.hex)")
+            if bg.luminance < 0.4 {
+                #expect(BroadcastPattern.contrast(.white, band) >= 4.5, "\(scheme.id): white on \(band.hex)")
+                #expect(band.red > band.green && band.red > band.blue, "\(scheme.id): \(band.hex) is not red")
+            }
+        }
+    }
+
+    /// A text colour that would fall under 4.5:1 on the deep red pushes the band darker, not lighter.
+    @Test func bandMovesAwayFromDimText() {
+        let dim = BroadcastPattern.RGB(hex: "#808080")!
+        let band = p.band(background: .black, foreground: dim)
+        #expect(BroadcastPattern.contrast(dim, p.dark) < 4.5)
+        #expect(BroadcastPattern.contrast(dim, band) >= 4.5)
+        #expect(band.luminance < p.dark.luminance)
+    }
+
+    @Test func contrastRatios() {
+        #expect(abs(BroadcastPattern.contrast(.white, .black) - 21) < 0.001)
+        #expect(abs(BroadcastPattern.contrast(.black, .black) - 1) < 0.001)
+        #expect(BroadcastPattern.RGB(hex: "#fff")?.hex == "#FFFFFF")
     }
 
     /// The centre line of each band, window coordinates: across-the-stripes position u, modulo the period, is half

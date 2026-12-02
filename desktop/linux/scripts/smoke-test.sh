@@ -312,6 +312,12 @@ echo "ok: both panes of the split got the broadcast"
 wait_for "every pane in the broadcast is striped, the one typed in too" '"everyPaneStriped":true'
 wait_for "each pane's stripes fill exactly its own allocation" '"hatchesFit":true'
 shot broadcast
+# The bands are opaque #561414 behind the text (not a tint over it, not hidden by the terminal's background): a good
+# share of the screenshot is exactly that colour.
+band="$(convert "$SHOTS/broadcast.png" -alpha off -fill black -opaque white -fuzz 2% -fill white -opaque '#561414' -fill black +opaque white \
+          -format '%[fx:mean]' info:)"
+awk -v b="$band" 'BEGIN { exit !(b > 0.2) }' || fail "broadcast bands are not opaque #561414 behind the text ($band)"
+echo "ok: the bands are opaque #561414 behind the text ($band of the window)"
 keys ctrl+shift+alt+i
 shot broadcast-picker
 keys Escape

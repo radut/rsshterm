@@ -701,12 +701,12 @@ final class MainWindow {
     }
 
     /// Every pane on screen whose stripes show has them filling exactly its own allocation, at its own place in
-    /// the window (the smoke test).
+    /// the window, behind the terminal (the smoke test).
     var hatchesFit: Bool {
         guard let model else { return true }
         return model.selectedTab.visibleFrames.keys.allSatisfy { id in
-            guard let g = panes[id]?.hatchGeometry, g.visible else { return true }
-            return g.width == g.paneWidth && g.height == g.paneHeight
+            guard let pane = panes[id], case let g = pane.hatchGeometry, g.visible else { return true }
+            return g.width == g.paneWidth && g.height == g.paneHeight && pane.hatchIsBehindTerminal
         }
     }
 

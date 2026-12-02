@@ -239,6 +239,7 @@ final class AppController {
     func installCSS() {
         let provider = gtk_css_provider_new()
         gtk_css_provider_load_from_string(provider, """
+            vte-terminal.broadcast-striped { background: none; }
             .broadcast-badge { color: #ff6b6b; min-width: 0; min-height: 0; padding: 3px 6px; border-radius: 7px; }
             .tab-strip-bar { background-color: @headerbar_bg_color; box-shadow: inset 0 -1px alpha(@headerbar_shade_color, 0.6); }
             .tab-strip .tab-item { padding: 2px 8px; border-radius: 8px; }

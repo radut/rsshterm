@@ -32,11 +32,14 @@ final class TerminalPane {
     /// What goes into the split tree: a GtkOverlay with the terminal and the broadcast badge.
     let container: Widget
     private let badge: Widget
-    /// The broadcast stripes over the whole terminal: a drawing area (an overlay child that never takes clicks)
-    /// filling the pane, clipped to it, its bands anchored to the window so they run on across dividers.
+    /// The broadcast stripes behind the whole terminal: a drawing area (an overlay child that never takes clicks,
+    /// moved first among the overlay's children so it paints before the terminal) filling the pane, clipped to it,
+    /// its bands anchored to the window so they run on across dividers. While it shows, the terminal paints no
+    /// default background, so the bands sit behind the text and glyph colours stay the theme's.
     private let hatch: Widget
-    /// The terminal background is dark (the hatch uses the stronger opacity).
-    private var darkBackground = true
+    /// The theme's background (the gaps between the bands) and the band colour for its text.
+    private var hatchBackground = BroadcastPattern.RGB.black
+    private var hatchBand = BroadcastPattern.standard.dark
     /// Right click on the terminal (x, y in the terminal).
     var onContextMenu: ((Double, Double) -> Void)?
     /// Clicking the badge takes this pane out of the broadcast (on the pane typed in: stops broadcasting).
@@ -76,6 +79,8 @@ final class TerminalPane {
         gtk_widget_set_overflow(hatch, GTK_OVERFLOW_HIDDEN)
         gtk_widget_set_visible(hatch, 0)
         gtk_overlay_add_overlay(cast(container), hatch)
+        // GtkOverlay paints its children in sibling order: first, the hatch is under the terminal (behind the text).
+        gtk_widget_insert_after(hatch, container, nil)
         gtk_widget_set_halign(badge, GTK_ALIGN_END)
         gtk_widget_set_valign(badge, GTK_ALIGN_START)
         gtk_widget_set_margin_top(badge, 6)
@@ -177,7 +182,12 @@ final class TerminalPane {
     func setReceiving(_ receiving: Bool, source: Bool = false, indicator: Bool) {
         gtk_widget_set_visible(badge, receiving ? 1 : 0)
         gtk_widget_set_tooltip_text(badge, Self.badgeTip(source: source))
-        gtk_widget_set_visible(hatch, receiving && indicator ? 1 : 0)
+        let striped = receiving && indicator
+        gtk_widget_set_visible(hatch, striped ? 1 : 0)
+        // Striped: the hatch paints the background, neither VTE nor the theme's CSS background over it.
+        vte_terminal_set_clear_background(terminal, striped ? 0 : 1)
+        if striped { gtk_widget_add_css_class(widget, "broadcast-striped") } else { gtk_widget_remove_css_class(widget, "broadcast-striped") }
+        gtk_widget_queue_draw(widget)
         gtk_widget_queue_draw(hatch) // the pane may have moved in the window: the bands' phase follows
     }
 
@@ -185,6 +195,12 @@ final class TerminalPane {
         source ? "Broadcasting from this pane: click to stop broadcasting"
             : "In the broadcast: click to stop sending to this pane"
     }
+
+    /// Whether the stripes are painted behind the terminal (the smoke test): the hatch is the overlay's first child.
+    var hatchIsBehindTerminal: Bool { gtk_widget_get_first_child(container) == hatch }
+
+    /// The band colour and the gaps' background (tests).
+    var hatchColors: (band: BroadcastPattern.RGB, background: BroadcastPattern.RGB) { (hatchBand, hatchBackground) }
 
     /// Where the stripes are and how big (the smoke test checks they fill the pane): the hatch's allocation, its
     /// origin in the window, and the pane's size.
@@ -201,17 +217,18 @@ final class TerminalPane {
         return (Double(to.x), Double(to.y))
     }
 
-    /// The bands over this pane: `BroadcastPattern` in the hatch's own allocation, phase from its place in the
-    /// window, band width from the font's line height.
+    /// The terminal background behind this pane: the theme's background with opaque `BroadcastPattern` bands in the
+    /// hatch's own allocation, phase from its place in the window, band width from the font's line height.
     private func drawHatch(_ cr: OpaquePointer?, width: Double, height: Double) {
         guard let cr else { return }
         let look = BroadcastPattern.standard
-        let tone = look.tone(darkBackground: darkBackground)
         let line = Double(vte_terminal_get_char_height(terminal))
         let origin = windowOrigin(of: hatch)
         cairo_rectangle(cr, 0, 0, width, height)
         cairo_clip(cr)
-        cairo_set_source_rgba(cr, tone.red, tone.green, tone.blue, tone.opacity)
+        cairo_set_source_rgb(cr, hatchBackground.red, hatchBackground.green, hatchBackground.blue)
+        cairo_paint(cr)
+        cairo_set_source_rgb(cr, hatchBand.red, hatchBand.green, hatchBand.blue)
         cairo_set_line_width(cr, look.stripeWidth(lineHeight: line))
         for seg in look.stripes(origin: origin, width: width, height: height, lineHeight: line, yUp: false) {
             cairo_move_to(cr, seg.x0, seg.y0)
@@ -233,7 +250,8 @@ final class TerminalPane {
         // The theme's 16 ANSI colours, foreground, background, cursor.
         _ = gdk_rgba_parse(&fg, scheme.foreground)
         _ = gdk_rgba_parse(&bg, scheme.background)
-        darkBackground = BroadcastPattern.isDark(hex: scheme.background)
+        hatchBackground = BroadcastPattern.RGB(hex: scheme.background) ?? .black
+        hatchBand = BroadcastPattern.standard.band(backgroundHex: scheme.background, foregroundHex: scheme.foreground)
         gtk_widget_queue_draw(hatch)
         var palette = scheme.ansi.prefix(16).map { hex -> GdkRGBA in
             var c = GdkRGBA()

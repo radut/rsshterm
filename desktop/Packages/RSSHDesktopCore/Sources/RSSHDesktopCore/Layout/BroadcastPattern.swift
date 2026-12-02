@@ -1,25 +1,45 @@
 import Foundation
 
 /// The look of a pane in the broadcast, shared by the macOS and Linux apps, after iTerm2: wide diagonal bands ("/",
-/// 45 degrees) of deep red with equal gaps, about 2.75 text lines across, over the whole pane, no outline.
+/// 45 degrees) of opaque deep red with equal gaps of the terminal's own background, about 2.75 text lines across,
+/// over the whole pane, no outline. The bands are part of the terminal's background: drawn behind the text, never
+/// over it, so glyph colours stay exactly the theme's.
 ///
 /// The bands are one sheet behind the whole window: each pane draws the part its frame shows, so they run on across
 /// the dividers. Lengths are points (macOS) or pixels (GTK); positions are window coordinates.
 public struct BroadcastPattern: Equatable, Sendable {
-    /// A colour painted at `opacity` over the terminal (0...1 sRGB).
-    public struct Tone: Equatable, Sendable {
-        public let red: Double, green: Double, blue: Double, opacity: Double
+    /// An opaque sRGB colour, 0...1 per channel.
+    public struct RGB: Equatable, Sendable {
+        public let red: Double, green: Double, blue: Double
 
-        public init(red: Double, green: Double, blue: Double, opacity: Double) {
+        public init(red: Double, green: Double, blue: Double) {
             self.red = red
             self.green = green
             self.blue = blue
-            self.opacity = opacity
         }
 
-        /// The colour it shows over an opaque background.
-        public func over(red r: Double, green g: Double, blue b: Double) -> (red: Double, green: Double, blue: Double) {
-            (red * opacity + r * (1 - opacity), green * opacity + g * (1 - opacity), blue * opacity + b * (1 - opacity))
+        /// "#rrggbb" or "#rgb"; nil when it does not parse.
+        public init?(hex: String) {
+            guard let (r, g, b) = BroadcastPattern.rgb(hex: hex) else { return nil }
+            self.init(red: r, green: g, blue: b)
+        }
+
+        public static let black = RGB(red: 0, green: 0, blue: 0)
+        public static let white = RGB(red: 1, green: 1, blue: 1)
+
+        /// WCAG relative luminance.
+        public var luminance: Double { BroadcastPattern.luminance(red: red, green: green, blue: blue) }
+
+        /// `fraction` of the way from this colour to `other`.
+        public func mixed(_ fraction: Double, with other: RGB) -> RGB {
+            RGB(red: red + (other.red - red) * fraction, green: green + (other.green - green) * fraction,
+                blue: blue + (other.blue - blue) * fraction)
+        }
+
+        /// "#rrggbb".
+        public var hex: String {
+            func byte(_ c: Double) -> Int { Int((max(0, min(1, c)) * 255).rounded()) }
+            return String(format: "#%02X%02X%02X", byte(red), byte(green), byte(blue))
         }
     }
 
@@ -34,24 +54,55 @@ public struct BroadcastPattern: Equatable, Sendable {
     public let minimumBand: Double
     /// Bands run bottom-left to top-right ("/") at this angle from the horizontal.
     public let angleDegrees: Double
-    /// Over a dark terminal background, and over a light one.
-    public let dark: Tone, light: Tone
+    /// The band on a dark terminal background, and on a light one (opaque; the gaps are the background itself).
+    public let dark: RGB, light: RGB
+    /// The least contrast the theme's text keeps on a band (WCAG AA for normal text).
+    public let minimumContrast: Double
 
-    /// Over black: about #661414 (deep red, white text stays readable). Over white: about #FFE5E5.
+    /// iTerm2's deep red #561414 on dark themes (white text on it: 13.9:1), a pale red #FFDCDC on light ones.
     public static let standard = BroadcastPattern(
         bandLines: 2.75, minimumBand: 8, angleDegrees: 45,
-        dark: Tone(red: 1, green: 0.2, blue: 0.2, opacity: 0.4),
-        light: Tone(red: 1, green: 0.2, blue: 0.2, opacity: 0.13))
+        dark: RGB(red: 0x56 / 255.0, green: 0x14 / 255.0, blue: 0x14 / 255.0),
+        light: RGB(red: 1, green: 0xDC / 255.0, blue: 0xDC / 255.0),
+        minimumContrast: 4.5)
 
-    public init(bandLines: Double, minimumBand: Double, angleDegrees: Double, dark: Tone, light: Tone) {
+    public init(bandLines: Double, minimumBand: Double, angleDegrees: Double, dark: RGB, light: RGB,
+                minimumContrast: Double = 4.5) {
         self.bandLines = bandLines
         self.minimumBand = minimumBand
         self.angleDegrees = angleDegrees
         self.dark = dark
         self.light = light
+        self.minimumContrast = minimumContrast
     }
 
-    public func tone(darkBackground: Bool) -> Tone { darkBackground ? dark : light }
+    /// The band colour for a theme: the deep red (dark background) or the pale red (light), moved towards black or
+    /// white, whichever is further from the text, until the theme's foreground keeps `minimumContrast` on it (or at
+    /// least the contrast it has on its own background, for themes that are under that themselves).
+    public func band(background: RGB, foreground: RGB) -> RGB {
+        let base = background.luminance < 0.4 ? dark : light
+        let target = min(minimumContrast, Self.contrast(foreground, background))
+        let toward: RGB = foreground.luminance > base.luminance ? .black : .white
+        var band = base
+        var step = 0.0
+        while Self.contrast(foreground, band) < target, step < 1 {
+            step = min(1, step + 0.05)
+            band = base.mixed(step, with: toward)
+        }
+        return band
+    }
+
+    /// `band(background:foreground:)` for "#rrggbb" theme colours (an unparseable background: black; foreground:
+    /// white).
+    public func band(backgroundHex: String, foregroundHex: String) -> RGB {
+        band(background: RGB(hex: backgroundHex) ?? .black, foreground: RGB(hex: foregroundHex) ?? .white)
+    }
+
+    /// WCAG contrast ratio of two colours (1...21).
+    public static func contrast(_ a: RGB, _ b: RGB) -> Double {
+        let la = a.luminance, lb = b.luminance
+        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+    }
 
     /// Width of one band for a terminal font whose line is `lineHeight` tall.
     public func stripeWidth(lineHeight: Double) -> Double { max(minimumBand, bandLines * lineHeight) }
