@@ -70,4 +70,14 @@ import Testing
         #expect(!old.showFunctionKeyRow)
         #expect(!old.showChipBar)
     }
+
+    @Test func remoteScreensKeepClearOfTheCameraUnlessAsked() throws {
+        #expect(!TerminalPreferences().remoteUsesCameraArea, "off by default: the desktop keeps clear of the camera")
+        var p = TerminalPreferences()
+        p.remoteUsesCameraArea = true
+        let back = try JSONDecoder().decode(TerminalPreferences.self, from: JSONEncoder().encode(p))
+        #expect(back.remoteUsesCameraArea)
+        let old = try JSONDecoder().decode(TerminalPreferences.self, from: Data(#"{"showChipBar":false}"#.utf8))
+        #expect(!old.remoteUsesCameraArea, "settings saved before the option read as off")
+    }
 }

@@ -2,7 +2,7 @@
 # drawn on it so frames carry pixels.
 FROM ubuntu:24.04
 RUN apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends \
-      tigervnc-standalone-server tigervnc-tools xterm xclip \
+      tigervnc-standalone-server tigervnc-tools xterm xclip x11-xserver-utils \
     && rm -rf /var/lib/apt/lists/*
 COPY entrypoint.sh /entrypoint.sh
 EXPOSE 5900

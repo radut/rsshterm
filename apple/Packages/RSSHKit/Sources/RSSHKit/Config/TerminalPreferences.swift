@@ -60,6 +60,9 @@ public struct TerminalPreferences: Codable, Hashable, Sendable {
     public var sessionTimeouts: SessionTimeouts
     /// Settings › Terminal › Tab Titles: the two title templates and the one-line option.
     public var tabTitles: TabTitleSettings
+    /// Settings › Remote Desktop: an iPhone remote screen uses the area around the front camera too (edge to edge,
+    /// part of the desktop under the notch or the Dynamic Island). Off: the desktop keeps clear of the camera.
+    public var remoteUsesCameraArea: Bool
 
     public init(theme: Theme = .dark, appAppearance: Appearance = .system, lightThemeID: String = TerminalColorSchemes.defaultLight.id,
                 darkThemeID: String = TerminalColorSchemes.defaultDark.id, fontFamily: String = TerminalPreferences.systemFontFamily,
@@ -70,7 +73,7 @@ public struct TerminalPreferences: Codable, Hashable, Sendable {
                 wordEditing: WordEditingSettings = WordEditingSettings(),
                 optionalChipIDs: [String] = ExtraKeyLayout.defaultOptionalChipIDs,
                 sessionBackend: SessionBackend = .tmux, sessionTimeouts: SessionTimeouts = .standard,
-                tabTitles: TabTitleSettings = TabTitleSettings()) {
+                tabTitles: TabTitleSettings = TabTitleSettings(), remoteUsesCameraArea: Bool = false) {
         let family = fontFamily.trimmingCharacters(in: .whitespacesAndNewlines)
         self.theme = theme
         self.appAppearance = appAppearance
@@ -92,6 +95,7 @@ public struct TerminalPreferences: Codable, Hashable, Sendable {
         self.sessionBackend = sessionBackend
         self.sessionTimeouts = sessionTimeouts
         self.tabTitles = tabTitles
+        self.remoteUsesCameraArea = remoteUsesCameraArea
     }
 
     /// The preferences a server's terminal uses: its own font family and size when it has them (server editor),
@@ -140,7 +144,9 @@ public struct TerminalPreferences: Codable, Hashable, Sendable {
             optionalChipIDs: (try? c.decodeIfPresent([String].self, forKey: .optionalChipIDs)) ?? d.optionalChipIDs,
             sessionBackend: (try? c.decodeIfPresent(SessionBackend.self, forKey: .sessionBackend)) ?? d.sessionBackend,
             sessionTimeouts: (try? c.decodeIfPresent(SessionTimeouts.self, forKey: .sessionTimeouts)) ?? d.sessionTimeouts,
-            tabTitles: (try? c.decodeIfPresent(TabTitleSettings.self, forKey: .tabTitles)) ?? d.tabTitles)
+            tabTitles: (try? c.decodeIfPresent(TabTitleSettings.self, forKey: .tabTitles)) ?? d.tabTitles,
+            remoteUsesCameraArea: (try? c.decodeIfPresent(Bool.self, forKey: .remoteUsesCameraArea))
+                ?? d.remoteUsesCameraArea)
     }
 }
 

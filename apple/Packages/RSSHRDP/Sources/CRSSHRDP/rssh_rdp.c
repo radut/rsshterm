@@ -428,9 +428,12 @@ static void send_layout(rssh_rdp *rdp, uint32_t width, uint32_t height) {
 
 // MARK: FreeRDP callbacks
 
+// The frame lock guards the framebuffer's memory (gdi_init, gdi_resize, gdi_free, the instance's teardown), each
+// lock and unlock in one function. Paints do not take it: FreeRDP's update_end_paint calls EndPaint even with no
+// BeginPaint open (3.33 update.c), and that EndPaint unlocked the mutex the screen held while copying, so a
+// resize (server reactivation after the phone turned) freed the buffer under the copy. A copy during a paint can only tear
+// pixels; the frame callback after the paint redraws.
 static BOOL begin_paint(rdpContext *context) {
-    rssh_rdp *rdp = owner_of(context);
-    pthread_mutex_lock(&rdp->frame_lock);
     rdpGdi *gdi = context->gdi;
     gdi->primary->hdc->hwnd->invalid->null = TRUE;
     gdi->primary->hdc->hwnd->ninvalid = 0;
@@ -444,7 +447,6 @@ static BOOL end_paint(rdpContext *context) {
     int has = !invalid->null;
     INT32 x = invalid->x, y = invalid->y, w = invalid->w, h = invalid->h;
     UINT32 width = gdi->width, height = gdi->height;
-    pthread_mutex_unlock(&rdp->frame_lock);
     // The first paint, and any paint at another size, reports the desktop's size.
     if (!rdp->reported_connected || width != rdp->reported_w || height != rdp->reported_h) {
         rdp->reported_connected = 1;
@@ -590,8 +592,12 @@ static BOOL load_channels(freerdp *instance) {
 }
 
 static BOOL post_connect(freerdp *instance) {
-    if (!gdi_init(instance, PIXEL_FORMAT_BGRX32)) return FALSE;
     rssh_rdp *rdp = owner_of(instance->context);
+    // Under the frame lock: the screen may read the framebuffer (rssh_rdp_lock_buffer) while gdi is being made.
+    pthread_mutex_lock(&rdp->frame_lock);
+    BOOL made = gdi_init(instance, PIXEL_FORMAT_BGRX32);
+    pthread_mutex_unlock(&rdp->frame_lock);
+    if (!made) return FALSE;
     if (rdp->clipboard && !rdp->cliprdr) attach_cliprdr(rdp, instance->context, NULL);
     instance->context->update->BeginPaint = begin_paint;
     instance->context->update->EndPaint = end_paint;
@@ -862,7 +868,7 @@ static BOOL apply_settings(rssh_rdp *rdp, rdpSettings *s) {
         ok &= freerdp_settings_set_bool(s, FreeRDP_CompressionEnabled, rdp->quality.compression ? TRUE : FALSE);
     }
     // No graphics pipeline (GFX): this FreeRDP has no H.264, and the classic pipeline paints through BeginPaint/
-    // EndPaint under the frame lock.
+    // EndPaint into the software gdi's buffer.
     ok &= freerdp_settings_set_bool(s, FreeRDP_SupportGraphicsPipeline, FALSE);
     ok &= freerdp_settings_set_bool(s, FreeRDP_SoftwareGdi, TRUE);
     // drdynvc + disp: the desktop follows the phone's rotation and the resolution picker without reconnecting
@@ -926,17 +932,24 @@ uint32_t rssh_rdp_run(rssh_rdp *rdp) {
     rdp->cliprdr = NULL;
     rdp->disp = NULL;
     rdp->disp_ready = 0;
+    // The screen reads the framebuffer through rdp->instance under the frame lock: it lets go of the instance
+    // before the context is freed, or a redraw during a reconnect (the phone turned) reads freed memory.
+    pthread_mutex_lock(&rdp->frame_lock);
+    rdp->instance = NULL;
+    pthread_mutex_unlock(&rdp->frame_lock);
     freerdp_context_free(instance);
     freerdp_free(instance);
-    rdp->instance = NULL;
     return result;
 }
 
 void rssh_rdp_stop(rssh_rdp *rdp) {
     rdp->stop = 1;
     SetEvent(rdp->wake);
+    // Under the frame lock, like the instance's teardown in rssh_rdp_run (this runs on another thread).
+    pthread_mutex_lock(&rdp->frame_lock);
     freerdp *instance = rdp->instance;
     if (instance && instance->context) (void)freerdp_abort_connect_context(instance->context);
+    pthread_mutex_unlock(&rdp->frame_lock);
 }
 
 void rssh_rdp_free(rssh_rdp *rdp) {
