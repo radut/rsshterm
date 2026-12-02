@@ -6,7 +6,7 @@
   Start a shell on the phone and pick it up at the desk: rSshD keeps it running on the server.
 </p>
 <p align="center">
-  <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_macos_universal.dmg"><b>Download for Mac</b></a> ·
+  <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.6/rsshterm_1.0.6_macos_universal.dmg"><b>Download for Mac</b></a> ·
   <a href="https://apps.apple.com/app/id6838664455"><b>iPhone &amp; iPad (App Store)</b></a> ·
   <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.6/rsshterm_1.0.6_amd64.deb"><b>Linux .deb</b></a> ·
   <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.6/rsshterm_1.0.6_linux_amd64.AppImage"><b>AppImage</b></a> ·
@@ -169,7 +169,7 @@ from SSH", and a login sheet only when one is needed.
 
 ### Mac
 
-[**Download rSshTerm for Mac**](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.5/rsshterm_1.0.5_macos_universal.dmg)
+[**Download rSshTerm for Mac**](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.6/rsshterm_1.0.6_macos_universal.dmg)
 (universal: Apple silicon and Intel, macOS 15+). Open the DMG and drag rSshTerm to Applications. It is signed with
 Developer ID and notarized by Apple, and updates itself. Or in Terminal:
 
