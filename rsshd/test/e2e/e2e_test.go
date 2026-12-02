@@ -101,7 +101,8 @@ func (e *env) serve() func() {
 	return stop
 }
 
-// client is one `rsshd rpc` process.
+// client is one `rsshd rpc` process. Its t is the test or subtest that uses it: FailNow (Fatal) may only be
+// called from that test's own goroutine, never on a parent from a parallel subtest.
 type client struct {
 	t      *testing.T
 	name   string
@@ -114,16 +115,17 @@ type client struct {
 	cmd    *exec.Cmd
 }
 
-func (e *env) rpc(name string) *client {
+func (e *env) rpc(t *testing.T, name string) *client {
+	t.Helper()
 	cmd := exec.Command(bin, "rpc")
 	cmd.Env = e.vars
 	cmd.Stderr = os.Stderr
 	stdin, _ := cmd.StdinPipe()
 	stdout, _ := cmd.StdoutPipe()
 	if err := cmd.Start(); err != nil {
-		e.t.Fatal(err)
+		t.Fatal(err)
 	}
-	c := &client{t: e.t, name: name, start: time.Now(), stdin: stdin, reply: map[int]chan map[string]any{},
+	c := &client{t: t, name: name, start: time.Now(), stdin: stdin, reply: map[int]chan map[string]any{},
 		events: make(chan map[string]any, 256), cmd: cmd}
 	go func() {
 		sc := bufio.NewScanner(stdout)
@@ -131,7 +133,7 @@ func (e *env) rpc(name string) *client {
 		for sc.Scan() {
 			var m map[string]any
 			if err := json.Unmarshal(sc.Bytes(), &m); err != nil {
-				e.t.Errorf("%s: bad line %q", name, sc.Text())
+				t.Errorf("%s: bad line %q", name, sc.Text()) // Errorf, not Fatalf: this is not the test's goroutine
 				continue
 			}
 			if m["event"] != nil {
@@ -147,7 +149,7 @@ func (e *env) rpc(name string) *client {
 		}
 		close(c.events)
 	}()
-	e.t.Cleanup(func() { stdin.Close(); _ = cmd.Wait() })
+	t.Cleanup(func() { stdin.Close(); _ = cmd.Wait() })
 	return c
 }
 
@@ -213,6 +215,25 @@ func (c *client) waitEvent(id, event, field, value string, within time.Duration,
 	}
 }
 
+// noEvent fails on any event about id within d: what a session must not do for that long.
+func (c *client) noEvent(id string, d time.Duration) {
+	c.t.Helper()
+	deadline := time.After(d)
+	for {
+		select {
+		case m, ok := <-c.events:
+			if !ok {
+				c.t.Fatal("rpc closed")
+			}
+			if m["data"].(map[string]any)["id"] == id {
+				c.t.Fatalf("event within %v: %v", d, m)
+			}
+		case <-deadline:
+			return
+		}
+	}
+}
+
 func (c *client) elapsed() float64 { return time.Since(c.start).Seconds() }
 
 func TestDaemon(t *testing.T) {
@@ -221,7 +242,7 @@ func TestDaemon(t *testing.T) {
 
 	t.Run("finish work waits for the running job, then closes", func(t *testing.T) {
 		t.Parallel()
-		c := e.rpc("finish-work")
+		c := e.rpc(t, "finish-work")
 		c.call("subscribe", nil)
 		// idle 3 s with a 1 s warning: the idle timer runs out after ~2 s of silence. The job runs 8 s silently.
 		r := c.call("create", map[string]any{"name": "apt", "command": "sleep 8; echo job-done",
@@ -250,7 +271,7 @@ func TestDaemon(t *testing.T) {
 
 	t.Run("hard timeout closes a full-screen program", func(t *testing.T) {
 		t.Parallel()
-		c := e.rpc("hard-htop")
+		c := e.rpc(t, "hard-htop")
 		c.call("subscribe", nil)
 		r := c.call("create", map[string]any{"name": "top", "command": "htop", "cols": 100, "rows": 30,
 			"timeouts": map[string]any{"idle_s": 3600, "hard_s": 6, "warn_lead_s": 2}})
@@ -272,7 +293,7 @@ func TestDaemon(t *testing.T) {
 
 	t.Run("output flowing is never idle", func(t *testing.T) {
 		t.Parallel()
-		c := e.rpc("output")
+		c := e.rpc(t, "output")
 		c.call("subscribe", nil)
 		r := c.call("create", map[string]any{"name": "logs", "command": "while true; do date; sleep 0.3; done",
 			"timeouts": map[string]any{"idle_s": 3, "warn_lead_s": 1, "hard_s": 0}})
@@ -301,7 +322,7 @@ func TestDaemon(t *testing.T) {
 
 	t.Run("silent shell without a job warns and closes", func(t *testing.T) {
 		t.Parallel()
-		c := e.rpc("idle")
+		c := e.rpc(t, "idle")
 		c.call("subscribe", nil)
 		id := c.call("create", map[string]any{"timeouts": map[string]any{"idle_s": 3, "warn_lead_s": 1}})["id"].(string)
 		c.waitEvent(id, "expiring", "reason", "idle", 8*time.Second, "waiting_for_job", "closed")
@@ -311,7 +332,7 @@ func TestDaemon(t *testing.T) {
 
 	t.Run("extend withdraws the warning", func(t *testing.T) {
 		t.Parallel()
-		c := e.rpc("extend")
+		c := e.rpc(t, "extend")
 		c.call("subscribe", nil)
 		id := c.call("create", map[string]any{"timeouts": map[string]any{"idle_s": 3, "warn_lead_s": 2}})["id"].(string)
 		c.waitEvent(id, "expiring", "reason", "idle", 8*time.Second, "closed")
@@ -330,12 +351,12 @@ func TestDaemon(t *testing.T) {
 func TestRestartKeepsSessions(t *testing.T) {
 	e := newEnv(t, "[timeouts]\nidle = \"2h\"\n")
 	stop := e.serve()
-	c := e.rpc("restart")
+	c := e.rpc(t, "restart")
 	id := c.call("create", map[string]any{"name": "keep me"})["id"].(string)
 	c.call("set_timeouts", map[string]any{"id": id, "hard_s": 1234})
 	stop()
 	e.serve()
-	c2 := e.rpc("restart-2")
+	c2 := e.rpc(t, "restart-2")
 	var s map[string]any
 	waitFor(t, "session after restart", func() bool {
 		for _, x := range c2.call("list", map[string]any{"include_foreign": true})["sessions"].([]any) {
@@ -356,7 +377,7 @@ func TestRestartKeepsSessions(t *testing.T) {
 // rpc with no daemon running starts one (the install.sh case without a service unit).
 func TestRPCStartsDaemon(t *testing.T) {
 	e := newEnv(t, "")
-	c := e.rpc("autostart")
+	c := e.rpc(t, "autostart")
 	h := c.call("hello", map[string]any{"client": "rSshTerm/test", "proto": []int{1}})
 	if h["proto"] != 1.0 || h["backends"].(map[string]any)["tmux"] == nil {
 		t.Fatalf("hello %v", h)

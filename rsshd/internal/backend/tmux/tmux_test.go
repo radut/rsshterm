@@ -195,13 +195,23 @@ func TestRealTmux(t *testing.T) {
 func TestKillAfterGrace(t *testing.T) {
 	tm := newServer(t)
 	ctx := context.Background()
-	if _, err := tm.Create(ctx, backend.CreateOpts{ID: "0000bbbb"}); err != nil {
+	s, err := tm.Create(ctx, backend.CreateOpts{ID: "0000bbbb"})
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tm.run(ctx, "send-keys", "-t", paneTarget("0000bbbb"), "trap '' HUP", "Enter"); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(300 * time.Millisecond)
+	// Wait until the shell really ignores SIGHUP, not a fixed time a loaded machine may not meet (no /proc on
+	// macOS: there the fixed wait stays).
+	if !procFS() {
+		time.Sleep(300 * time.Millisecond)
+	}
+	for end := time.Now().Add(10 * time.Second); !ignoresHUP(s.PanePID); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("shell %d never ignored SIGHUP", s.PanePID)
+		}
+	}
 	start := time.Now()
 	if err := tm.Kill(ctx, "0000bbbb", 500*time.Millisecond); err != nil {
 		t.Fatal(err)
@@ -237,4 +247,23 @@ func TestStartServerKeepsServerForCreate(t *testing.T) {
 	if got := tm.ServerPID(ctx); got != pid {
 		t.Fatalf("session went to server %d, want the pre-started %d", got, pid)
 	}
+}
+
+func procFS() bool { _, err := os.Stat("/proc/self/status"); return err == nil }
+
+// ignoresHUP reports whether pid ignores SIGHUP (bit 0 of SigIgn in /proc/<pid>/status; Linux only, as this
+// test's tmux server is).
+func ignoresHUP(pid int) bool {
+	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/status", pid))
+	if err != nil {
+		return os.IsNotExist(err) && !procFS()
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if v, ok := strings.CutPrefix(line, "SigIgn:"); ok {
+			var mask uint64
+			_, err := fmt.Sscanf(strings.TrimSpace(v), "%x", &mask)
+			return err == nil && mask&1 != 0
+		}
+	}
+	return false
 }

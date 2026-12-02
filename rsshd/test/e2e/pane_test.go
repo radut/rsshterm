@@ -14,7 +14,7 @@ import (
 func TestPaneInfo(t *testing.T) {
 	e := newEnv(t, "")
 	e.serve()
-	c := e.rpc("pane")
+	c := e.rpc(t, "pane")
 	c.call("subscribe", map[string]any{"pane": true})
 
 	id := c.call("create", map[string]any{"name": "logs", "cwd": "/tmp",
@@ -40,7 +40,7 @@ func TestPaneInfo(t *testing.T) {
 	t.Logf("pane         +%5.1fs  idle: %v", c.elapsed(), p)
 
 	// A client that subscribes without "pane" gets no pane events.
-	quiet := e.rpc("quiet")
+	quiet := e.rpc(t, "quiet")
 	quiet.call("subscribe", nil)
 	c.call("close", map[string]any{"id": id})
 	quiet.waitEvent(id, "closed", "reason", "closed", 5*time.Second, "pane")
@@ -74,7 +74,7 @@ func (c *client) waitPane(id string, match func(map[string]any) bool, within tim
 func TestPaneStatusAfterChangingDirectory(t *testing.T) {
 	e := newEnv(t, "")
 	e.serve()
-	c := e.rpc("files")
+	c := e.rpc(t, "files")
 	id := c.call("create", map[string]any{"cwd": "/tmp"})["id"].(string)
 	dest := t.TempDir()
 	if err := exec.Command("tmux", "-L", e.tmuxSock, "send-keys", "-t", "rssh-"+id,

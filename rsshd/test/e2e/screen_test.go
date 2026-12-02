@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -58,7 +59,7 @@ func TestScreen(t *testing.T) {
 	e.serve()
 
 	t.Run("hello reports screen", func(t *testing.T) {
-		c := e.rpc("screen-hello")
+		c := e.rpc(t, "screen-hello")
 		h := c.call("hello", map[string]any{"client": "rSshTerm/test", "proto": []int{1}})
 		if v, _ := h["backends"].(map[string]any)["screen"].(string); v == "" || h["default_backend"] != "tmux" {
 			t.Fatalf("hello %v", h)
@@ -68,7 +69,7 @@ func TestScreen(t *testing.T) {
 
 	t.Run("create, attach through a pty, scrollback, close", func(t *testing.T) {
 		t.Parallel()
-		c := e.rpc("screen-attach")
+		c := e.rpc(t, "screen-attach")
 		c.call("subscribe", nil)
 		r := c.call("create", map[string]any{"backend": "screen", "name": "s1", "command": "echo created-$((6*7))"})
 		id := r["id"].(string)
@@ -112,7 +113,7 @@ func TestScreen(t *testing.T) {
 
 	t.Run("output flowing is never idle", func(t *testing.T) {
 		t.Parallel()
-		c := e.rpc("screen-output")
+		c := e.rpc(t, "screen-output")
 		c.call("subscribe", nil)
 		r := c.call("create", map[string]any{"backend": "screen", "command": "while true; do date; sleep 0.3; done",
 			"timeouts": map[string]any{"idle_s": 3, "warn_lead_s": 1, "hard_s": 0}})
@@ -138,18 +139,36 @@ func TestScreen(t *testing.T) {
 
 	t.Run("finish work waits for the job, then idle closes", func(t *testing.T) {
 		t.Parallel()
-		c := e.rpc("screen-job")
+		// The job is a silent cat on a fifo: it runs until the test opens the fifo for writing, so it ends when the
+		// test says so, not on a wall clock that races how soon the daemon (polling screen) sees the session idle.
+		fifo := filepath.Join(e.dir, "screen-job.fifo")
+		if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		c := e.rpc(t, "screen-job")
 		c.call("subscribe", nil)
-		id := c.call("create", map[string]any{"backend": "screen", "command": "sleep 8",
+		id := c.call("create", map[string]any{"backend": "screen", "command": "cat " + fifo + " >/dev/null",
 			"timeouts": map[string]any{"idle_s": 3, "warn_lead_s": 1, "hard_s": 0}})["id"].(string)
-		c.waitEvent(id, "state", "state", "waiting_for_job", 8*time.Second, "closed", "expiring")
-		if s := c.status(id); s["fg_running"] != true || s["fg_command"] != "sleep" {
-			t.Fatalf("job not seen: %v", s)
+		c.waitEvent(id, "state", "state", "waiting_for_job", 20*time.Second, "closed", "expiring")
+		// The job is seen: the shell's foreground child may still be the forked bash for a moment before it execs cat.
+		var st map[string]any
+		waitFor(t, "cat as the foreground job", func() bool {
+			st = c.status(id)
+			return st["fg_running"] == true && st["fg_command"] == "cat"
+		})
+		if st["state"] != "waiting_for_job" {
+			t.Fatalf("job not seen: %v", st)
 		}
+		// Past the whole idle timeout (3 s) with the job still running: no warning, no close.
+		c.noEvent(id, 4*time.Second)
+		jobEnd := c.elapsed()
+		w, err := os.OpenFile(fifo, os.O_WRONLY|syscall.O_NONBLOCK, 0) // cat gets EOF and exits: the job ends; ENXIO when no cat
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Close()
 		c.waitEvent(id, "expiring", "reason", "idle", 12*time.Second, "closed")
-		if c.elapsed() < 7.5 {
-			t.Fatalf("warned at +%.1fs, before the 8 s job ended", c.elapsed())
-		}
+		t.Logf("screen-job    +%5.1fs  warned after the job ended at +%.1fs", c.elapsed(), jobEnd)
 		// The prompt the job leaves is not activity: no way back to active.
 		c.waitEvent(id, "closed", "reason", "idle", 4*time.Second, "state:active")
 		t.Logf("screen-job    +%5.1fs  closed after the job ended", c.elapsed())
@@ -162,7 +181,7 @@ func TestScreenRestartKeepsSessions(t *testing.T) {
 	requireScreen(t)
 	e := newEnv(t, "backend = \"screen\"\n[timeouts]\nidle = \"2h\"\n")
 	stop := e.serve()
-	c := e.rpc("screen-restart")
+	c := e.rpc(t, "screen-restart")
 	id := c.call("create", map[string]any{"name": "keep me"})["id"].(string) // the default backend: screen
 	c.call("set_timeouts", map[string]any{"id": id, "hard_s": 1234})
 	stop()
@@ -171,7 +190,7 @@ func TestScreenRestartKeepsSessions(t *testing.T) {
 		t.Fatalf("state file %v %v", st, err)
 	}
 	e.serve()
-	c2 := e.rpc("screen-restart-2")
+	c2 := e.rpc(t, "screen-restart-2")
 	var s map[string]any
 	waitFor(t, "session after restart", func() bool {
 		for _, x := range c2.call("list", map[string]any{"include_foreign": true})["sessions"].([]any) {
