@@ -28,7 +28,7 @@ extension Window {
              .broadcastCurrentOnly, .broadcastAllTabs, .broadcastVisible, .toggleBroadcastSession, .broadcastPicker,
              .biggerFont, .smallerFont, .resetFontSize, .showServers, .quickConnect, .showFiles, .openFileManagerHere,
              .lockVault, .showKeys, .movePaneToNewWindow, .moveTabToNewWindow, .mergeAllWindows, .movePaneMode,
-             .duplicateTab, .duplicatePane, .duplicateWindow, .editWindowTitle:
+             .duplicateTab, .duplicatePane, .duplicateWindow, .editWindowTitle, .toggleFullScreen:
             return self
         }
     }

@@ -100,7 +100,7 @@ extension KeyChord {
 extension DesktopAction {
     /// Where the action sits in a shortcuts list.
     public enum Category: String, CaseIterable, Sendable {
-        case tabs = "Tabs", panes = "Panes", moving = "Move & Duplicate", broadcast = "Broadcast Input", font = "Font", app = "Servers & Vault"
+        case tabs = "Tabs", panes = "Panes", moving = "Move & Duplicate", broadcast = "Broadcast Input", font = "View", app = "Servers & Vault"
     }
 
     public var category: Category {
@@ -112,7 +112,7 @@ extension DesktopAction {
              .duplicateTab, .duplicatePane, .duplicateWindow, .editWindowTitle: .moving
         case .broadcastCurrentOnly, .broadcastAllTabs, .broadcastCurrentTab, .broadcastVisible, .toggleBroadcastSession,
              .broadcastPicker: .broadcast
-        case .biggerFont, .smallerFont, .resetFontSize: .font
+        case .biggerFont, .smallerFont, .resetFontSize, .toggleFullScreen: .font
         case .hostSearch, .commandPalette, .jumpSwitcher, .showServers, .quickConnect, .showFiles, .openFileManagerHere,
              .lockVault, .showKeys: .app
         }
@@ -166,6 +166,7 @@ extension DesktopAction {
         case .duplicatePane: "Duplicate Pane"
         case .duplicateWindow: "Duplicate Window"
         case .editWindowTitle: "Edit Window Title"
+        case .toggleFullScreen: "Toggle Full Screen"
         }
     }
 }

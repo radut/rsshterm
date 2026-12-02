@@ -201,6 +201,7 @@ final class MainWindow {
             app.applyBroadcast(action, focused: model.selectedTab.focused)
             focusedPane?.grabFocus()
         case .broadcastPicker: app.showBroadcastPicker(over: self)
+        case .toggleFullScreen: toggleFullScreen()
         case .movePaneToNewWindow, .moveTabToNewWindow, .mergeAllWindows, .movePaneMode, .duplicateTab,
              .duplicatePane, .duplicateWindow, .editWindowTitle:
             app.perform(action, from: self)
@@ -218,6 +219,15 @@ final class MainWindow {
     }
 
     /// Ctrl+Shift+R: the tab's title, prefilled; Enter saves, empty brings the automatic title back.
+    /// View › Toggle Full Screen (F11, like GNOME Terminal).
+    func toggleFullScreen() {
+        if gtk_window_is_fullscreen(cast(window)) != 0 {
+            gtk_window_unfullscreen(cast(window))
+        } else {
+            gtk_window_fullscreen(cast(window))
+        }
+    }
+
     func renameSelectedTab() {
         guard let model else { return }
         let tab = model.selectedTab

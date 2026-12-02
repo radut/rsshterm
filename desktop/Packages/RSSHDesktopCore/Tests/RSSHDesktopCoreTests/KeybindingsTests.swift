@@ -27,6 +27,13 @@ import Testing
         #expect(DesktopAction(identifier: "resizePaneDown") == .resizePane(.down))
     }
 
+    @Test func fullScreenIsCmdEnterOnMacAndF11OnLinux() throws {
+        #expect(Keybindings.defaults(for: .macOS).action(for: try KeyChord(parsing: "cmd+enter")) == .toggleFullScreen)
+        #expect(Keybindings.defaults(for: .linux).action(for: try KeyChord(parsing: "f11")) == .toggleFullScreen)
+        #expect(!Keybindings.menuOnly(.linux).contains(.toggleFullScreen))
+        #expect(DesktopAction.toggleFullScreen.title == "Toggle Full Screen")
+    }
+
     @Test func macDefaultsUseCommand() {
         let keys = Keybindings.defaults(for: .macOS)
         #expect(keys.action(for: KeyChord(key: "t", modifiers: [.command])) == .newTab)

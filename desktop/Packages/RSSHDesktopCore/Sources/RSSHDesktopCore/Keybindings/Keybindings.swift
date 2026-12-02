@@ -36,6 +36,8 @@ public enum DesktopAction: Hashable, Sendable {
     case duplicateTab, duplicatePane, duplicateWindow
     /// Window › Edit Window Title.
     case editWindowTitle
+    /// View › Toggle Full Screen: the window fills the screen (its own Space on macOS), and back.
+    case toggleFullScreen
 
     /// The moves and duplicates, which the app runs over all its windows.
     public static let moveCommands: [DesktopAction] =
@@ -46,7 +48,7 @@ public enum DesktopAction: Hashable, Sendable {
     /// The app commands, which open UI or change settings and never touch the layout.
     public static let appCommands: [DesktopAction] =
         [.biggerFont, .smallerFont, .resetFontSize, .showServers, .quickConnect, .showFiles, .openFileManagerHere,
-         .lockVault, .showKeys]
+         .lockVault, .showKeys, .toggleFullScreen]
 
     public static let allCases: [DesktopAction] =
         [.newTab, .newWindow, .closePane, .splitRight, .splitDown]
@@ -109,6 +111,7 @@ public enum DesktopAction: Hashable, Sendable {
         case .duplicatePane: "duplicatePane"
         case .duplicateWindow: "duplicateWindow"
         case .editWindowTitle: "editWindowTitle"
+        case .toggleFullScreen: "toggleFullScreen"
         }
     }
 
@@ -164,7 +167,7 @@ public struct Keybindings: Equatable, Sendable {
                       .editWindowTitle]
         case .linux: Set([.broadcastCurrentOnly, .broadcastVisible, .broadcastCurrentTab, .toggleBroadcastSession,
                           .mergeAllWindows, .duplicateTab, .duplicatePane, .duplicateWindow, .editWindowTitle]
-                         + DesktopAction.appCommands)
+                         + DesktopAction.appCommands.filter { $0 != .toggleFullScreen })
         }
     }
 
@@ -190,7 +193,7 @@ public struct Keybindings: Equatable, Sendable {
                 ("cmd+k", .hostSearch), ("cmd+shift+p", .commandPalette),
                 ("cmd+alt+i", .broadcastCurrentTab), ("cmd+shift+i", .broadcastAllTabs),
                 ("cmd+alt+shift+i", .broadcastPicker), ("cmd+ctrl+alt+shift+i", .toggleBroadcastSession), ("cmd+ctrl+=", .equalizePanes),
-                ("cmd+shift+enter", .toggleZoom), ("cmd+r", .renameTab), ("cmd+j", .jumpSwitcher),
+                ("cmd+shift+enter", .toggleZoom), ("cmd+enter", .toggleFullScreen), ("cmd+r", .renameTab), ("cmd+j", .jumpSwitcher),
                 ("cmd+=", .biggerFont), ("cmd+-", .smallerFont), ("cmd+0", .resetFontSize),
                 ("cmd+shift+s", .showServers), ("cmd+shift+o", .quickConnect), ("cmd+shift+f", .showFiles),
                 ("cmd+alt+f", .openFileManagerHere), ("cmd+ctrl+l", .lockVault), ("cmd+alt+shift+k", .showKeys),
@@ -214,7 +217,7 @@ public struct Keybindings: Equatable, Sendable {
                 ("ctrl+shift+pageup", .moveTabLeft), ("ctrl+shift+pagedown", .moveTabRight),
                 ("ctrl+shift+k", .hostSearch), ("ctrl+shift+p", .commandPalette),
                 ("ctrl+shift+i", .broadcastAllTabs), ("ctrl+shift+alt+i", .broadcastPicker), ("ctrl+shift+alt+=", .equalizePanes),
-                ("ctrl+shift+x", .toggleZoom), ("ctrl+shift+r", .renameTab), ("ctrl+shift+j", .jumpSwitcher),
+                ("ctrl+shift+x", .toggleZoom), ("f11", .toggleFullScreen), ("ctrl+shift+r", .renameTab), ("ctrl+shift+j", .jumpSwitcher),
                 ("ctrl+shift+alt+t", .movePaneToNewTab), ("ctrl+shift+alt+n", .movePaneToNewWindow),
                 ("ctrl+shift+alt+d", .moveTabToNewWindow), ("ctrl+shift+alt+m", .movePaneMode),
                 ("alt+shift+left", .swapPane(.left)), ("alt+shift+right", .swapPane(.right)),
