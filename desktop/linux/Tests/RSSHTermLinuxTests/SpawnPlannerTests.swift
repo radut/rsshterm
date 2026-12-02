@@ -8,13 +8,13 @@ import Testing
     let server = Server(name: "Backup NAS", host: "nas.example.com", username: "admin")
     var env: [String: String] { ["HOME": "/home/u", "PATH": "/usr/bin:/bin", "SHELL": "/bin/sh", "SSH_AUTH_SOCK": "/old"] }
 
-    private func planner(include: Bool) -> SpawnPlanner {
+    private func planner() -> SpawnPlanner {
         SpawnPlanner(environment: env, agentSocket: "/run/user/1/rssh/agent.sock", appVersion: "1.0.0",
-                     sshConfigPath: "/home/u/.config/rssh/ssh_config", includeInstalled: include)
+                     sshConfigPath: "/home/u/.config/rssh/ssh_config")
     }
 
     @Test func localShellIsALoginShellWithTheAgent() throws {
-        let plan = try planner(include: false).plan(.localShell(), servers: []).get()
+        let plan = try planner().plan(.localShell(), servers: []).get()
         #expect(plan.executable == "/bin/sh")
         #expect(plan.argv == ["-sh"])
         #expect(plan.directory == "/home/u")
@@ -24,40 +24,36 @@ import Testing
     }
 
     @Test func localCommandRunsInItsDirectory() throws {
-        let plan = try planner(include: false).plan(.localShell(command: ["sh", "-c", "true"], directory: "/tmp"),
+        let plan = try planner().plan(.localShell(command: ["sh", "-c", "true"], directory: "/tmp"),
                                                     servers: []).get()
         #expect(plan.executable == "/usr/bin/sh" || plan.executable == "/bin/sh")
         #expect(plan.argv == ["sh", "-c", "true"])
         #expect(plan.directory == "/tmp")
     }
 
-    @Test func sshUsesTheAliasThroughTheIncludeWhenInstalled() throws {
-        let plan = try planner(include: true).plan(.ssh(serverID: server.id), servers: [server]).get()
-        #expect(plan.argv == ["ssh", "backup-nas"])
-        #expect(plan.title == "Backup NAS")
-    }
-
-    @Test func sshNamesTheGeneratedConfigWithoutTheInclude() throws {
-        let plan = try planner(include: false).plan(.ssh(serverID: server.id), servers: [server]).get()
+    /// Always the generated config by -F: ~/.ssh/config never includes it.
+    @Test func sshNamesTheGeneratedConfig() throws {
+        let plan = try planner().plan(.ssh(serverID: server.id), servers: [server]).get()
         #expect(plan.argv == ["ssh", "-F", "/home/u/.config/rssh/ssh_config", "backup-nas"])
+        #expect(plan.title == "Backup NAS")
     }
 
     @Test func anotherLoginGoesBeforeTheAlias() throws {
         let override = SSHLoginOverride(username: "ubuntu", login: .askPassword, markerFile: "/run/m")
-        let plan = try planner(include: false).plan(.ssh(serverID: server.id), servers: [server], override: override).get()
+        let plan = try planner().plan(.ssh(serverID: server.id), servers: [server], override: override).get()
         #expect(plan.argv == ["ssh", "-F", "/home/u/.config/rssh/ssh_config"] + override.arguments + ["backup-nas"])
         #expect(plan.title == "Backup NAS")
     }
 
     @Test func unknownServerIsAnError() {
-        let result = planner(include: true).plan(.ssh(serverID: UUID()), servers: [server])
+        let result = planner().plan(.ssh(serverID: UUID()), servers: [server])
         guard case .failure(let error) = result else { Issue.record("expected failure"); return }
         #expect(error == .unknownServer)
     }
 
     @Test func serverWithUnsafeHostHasNoAlias() {
         let bad = Server(name: "bad", host: "a b", username: "x")
-        let result = planner(include: true).plan(.ssh(serverID: bad.id), servers: [bad])
+        let result = planner().plan(.ssh(serverID: bad.id), servers: [bad])
         guard case .failure(let error) = result else { Issue.record("expected failure"); return }
         #expect(error == .notInSSHConfig("bad"))
     }

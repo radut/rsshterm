@@ -17,8 +17,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         set { storedScrollback = min(max(newValue, 0), Self.maximumScrollback) }
     }
     public var autoInstallUpdates = true
-    /// The "add the Include to ~/.ssh/config?" question was asked (answered either way): never ask again.
-    public var includeOffered = false
     public var lastUpdateCheck: Date?
     /// Reopen the windows, tabs and splits of the last run (local shells in their last directory).
     public var restoreSession = true
@@ -46,7 +44,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case fontName, colorScheme, scrollbackLines, autoInstallUpdates, includeOffered, lastUpdateCheck, restoreSession, broadcastIndicator, showSidebar, tabTitles, darkThemeID, lightThemeID
+        case fontName, colorScheme, scrollbackLines, autoInstallUpdates, lastUpdateCheck, restoreSession, broadcastIndicator, showSidebar, tabTitles, darkThemeID, lightThemeID
     }
 
     public init(from decoder: any Decoder) throws {
@@ -55,7 +53,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         if let v = try? c.decode(ColorScheme.self, forKey: .colorScheme) { colorScheme = v }
         if let v = try? c.decode(Int.self, forKey: .scrollbackLines) { scrollbackLines = v }
         if let v = try? c.decode(Bool.self, forKey: .autoInstallUpdates) { autoInstallUpdates = v }
-        if let v = try? c.decode(Bool.self, forKey: .includeOffered) { includeOffered = v }
         lastUpdateCheck = try? c.decode(Date.self, forKey: .lastUpdateCheck)
         if let v = try? c.decode(Bool.self, forKey: .restoreSession) { restoreSession = v }
         if let v = try? c.decode(Bool.self, forKey: .broadcastIndicator) { broadcastIndicator = v }
@@ -71,7 +68,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         try c.encode(colorScheme, forKey: .colorScheme)
         try c.encode(scrollbackLines, forKey: .scrollbackLines)
         try c.encode(autoInstallUpdates, forKey: .autoInstallUpdates)
-        try c.encode(includeOffered, forKey: .includeOffered)
         try c.encodeIfPresent(lastUpdateCheck, forKey: .lastUpdateCheck)
         try c.encode(restoreSession, forKey: .restoreSession)
         try c.encode(broadcastIndicator, forKey: .broadcastIndicator)

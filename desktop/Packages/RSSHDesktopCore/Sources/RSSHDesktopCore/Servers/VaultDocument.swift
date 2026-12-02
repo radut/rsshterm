@@ -47,7 +47,7 @@ public final class SavingVaultDocument: VaultDocument {
     public func replace(with vault: Vault) { self.vault = vault }
 }
 
-/// Regenerates the ssh_config include and the public key files from the vault (so `ssh <server>` in a local tab
+/// Regenerates the generated ssh_config and the public key files from the vault (so the server tabs' `ssh -F`
 /// keeps matching the vault), as an after-save hook of the document.
 public enum SSHConfigRefresh {
     /// The files for `vault`: every private key that can be read becomes an IdentityFile.

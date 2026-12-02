@@ -103,8 +103,10 @@ cat > "$W/seed.json" <<JSON
 JSON
 RSSH_MASTER_PASSWORD="$PASSWORD" "$BIN" vault import "$W/seed.json" 2>&1 | grep -v "No keyring"
 rm -f "$W/seed.json"
-# The Include is already there (so tabs run plain `ssh <alias>` and no first-run question pops up).
-printf 'Include ~/.config/rssh/ssh_config\nHost *\n    StrictHostKeyChecking accept-new\n\nHost staging\n    HostName staging.example.org\n    User deploy\n    ProxyJump web1.example.com\n' > "$HOME/.ssh/config"
+# The Include older versions added: the app takes it out at unlock (server tabs run `ssh -F <generated> <alias>`,
+# which reads neither this file nor its Host * block, so the sshd's host key is known up front).
+printf '# Added by rSshTerm: vault servers as ssh hosts\nInclude ~/.config/rssh/ssh_config\n\nHost *\n    StrictHostKeyChecking accept-new\n\nHost staging\n    HostName staging.example.org\n    User deploy\n    ProxyJump web1.example.com\n' > "$HOME/.ssh/config"
+for t in ed25519 ecdsa rsa; do printf '[web1.example.com]:2222,[old.example.com]:2222 %s\n' "$(cut -d' ' -f1-2 /etc/ssh/ssh_host_${t}_key.pub)"; done > "$HOME/.ssh/known_hosts"
 printf 'Release notes for the demo.\n' > "$HOME/notes.txt"
 chmod 600 "$HOME/.ssh/config"
 
@@ -176,6 +178,10 @@ echo "ok: an unknown argument is refused"
 keys ctrl+shift+w
 wait_for "closed the command tab" '"tabs":1'
 grep -q 'Host web-prod-1' "$XDG_CONFIG_HOME/rssh/ssh_config" || fail "ssh_config has no web-prod-1"
+grep -q 'rssh/ssh_config' "$HOME/.ssh/config" && fail "the old Include is still in ~/.ssh/config"
+grep -q '^Host staging' "$HOME/.ssh/config" || fail "the user's own ~/.ssh/config entries were lost"
+grep -q 'rssh/ssh_config' "$HOME/.ssh/config.rsshterm-backup" || fail "no backup of ~/.ssh/config"
+echo "ok: the old Include is out of ~/.ssh/config, the rest kept, a backup made"
 SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/rssh/agent.sock" ssh-add -l | grep -q 'you@workstation' || fail "agent does not list the vault key"
 echo "ok: agent lists the vault key"
 

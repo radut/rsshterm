@@ -1,4 +1,4 @@
-// The application: windows, settings, the built-in agent, the vault (unlock, ssh_config, Include offer), Google
+// The application: windows, settings, the built-in agent, the vault (unlock, ssh_config), Google
 // Drive sign-in and updates. Everything runs on the GTK main thread; slow work goes through `background`.
 import CGtk
 import Foundation
@@ -419,11 +419,8 @@ final class AppController {
     // MARK: Terminals
 
     func spawnPlan(for content: PaneContent, override: SSHLoginOverride? = nil) -> Result<SpawnPlan, SpawnError> {
-        let userConfig = (try? String(contentsOfFile: "\(sshHome)/.ssh/config", encoding: .utf8)) ?? ""
         let planner = SpawnPlanner(environment: environment, agentSocket: agentSocket, appVersion: RSSHTermVersion.current,
-                                   sshConfigPath: sshWriter.configPath,
-                                   includeInstalled: SSHInclude.isInstalled(in: userConfig, configPath: sshWriter.configPath,
-                                                                            home: sshHome))
+                                   sshConfigPath: sshWriter.configPath)
         return planner.plan(content, servers: vault?.servers ?? [], override: override)
     }
 
@@ -604,7 +601,7 @@ final class AppController {
         }
     }
 
-    /// Keys to the agent, ssh_config written, the Include offered once.
+    /// Keys to the agent, ssh_config written, an Include of it from older versions taken out of ~/.ssh/config.
     private func activateVault(_ v: Vault) {
         vault = v
         let (keys, skipped) = DesktopAgentKeys.load(v.credentials)
@@ -620,7 +617,7 @@ final class AppController {
         if !skipped.isEmpty {
             activeWindow?.toast("\(skipped.count) key(s) not offered to ssh: see Keys.")
         }
-        offerInclude()
+        removeOldInclude()
         let pending = afterVaultOpens
         afterVaultOpens = []
         pending.forEach { $0() }
@@ -708,25 +705,15 @@ final class AppController {
         showCommander(at: target)
     }
 
-    private func offerInclude() {
-        let userConfig = (try? String(contentsOfFile: "\(sshHome)/.ssh/config", encoding: .utf8)) ?? ""
-        guard !settings.includeOffered,
-              !SSHInclude.isInstalled(in: userConfig, configPath: sshWriter.configPath, home: sshHome),
-              let parent = activeWindow?.window else { return }
-        let line = "Include \(SSHInclude.spelling(of: sshWriter.configPath, home: sshHome))"
-        alert("Use vault servers everywhere?",
-              "Add “\(line)” to the top of ~/.ssh/config so ssh, scp, rsync and git know the vault's servers by name, in any terminal. rSshTerm's own tabs work either way.",
-              responses: [Response(id: "no", label: "Not Now"), Response(id: "add", label: "Add Include", look: .suggested)],
-              defaultID: "add", parent: parent) { [unowned self] id in
-            settings.includeOffered = true
-            saveSettings()
-            guard id == "add" else { return }
-            do {
-                try SSHInclude.install(home: sshHome, configPath: sshWriter.configPath)
-                activeWindow?.toast("Added to ~/.ssh/config.")
-            } catch {
-                activeWindow?.toast("~/.ssh/config not changed: \(error.localizedDescription)")
+    /// Earlier versions offered `Include <generated ssh_config>` in ~/.ssh/config; vault servers are now only for
+    /// rSshTerm's own tabs (`ssh -F`), so plain ssh everywhere else keeps the user's own config and agent.
+    private func removeOldInclude() {
+        do {
+            if try SSHIncludeCleanup.clean(home: sshHome, configPath: sshWriter.configPath) {
+                activeWindow?.toast("Removed rSshTerm's Include from ~/.ssh/config (backup: config.rsshterm-backup).")
             }
+        } catch {
+            activeWindow?.toast("~/.ssh/config not changed: \(error.localizedDescription)")
         }
     }
 

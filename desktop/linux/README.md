@@ -6,7 +6,7 @@ Stack choice: `docs/research/desktop.md` §2.
 
 | Target | What |
 |---|---|
-| `RSSHTermLinux` | the app's logic without GTK, unit-tested: `KeyTranslator` (GDK keyval/state → core `KeyChord`), `PaneDiff`, `SpawnPlanner`, `SSHInclude`, `AppSettings`, `VaultSession`, `KeyRow`, `HostSearchModel`, `UpdatePresenter`, `RSSHTermVersion` |
+| `RSSHTermLinux` | the app's logic without GTK, unit-tested: `KeyTranslator` (GDK keyval/state → core `KeyChord`), `PaneDiff`, `SpawnPlanner`, `AppSettings`, `VaultSession`, `KeyRow`, `HostSearchModel`, `UpdatePresenter`, `RSSHTermVersion` |
 | `RSSHTermApp` (product `rsshterm`) | the UI: `AppController` (vault, agent, updates), `MainWindow` (AdwTabView + GtkPaned tree from the core `Window`), `TerminalPane` (VteTerminal), `PickerDialog` (host search, jump switcher), Keys, Preferences, `Gtk.swift` (casts, signals as closures, main-loop hops) |
 | `CGtk` | system library: gtk4 + libadwaita-1 + vte-2.91-gtk4 headers |
 
@@ -61,15 +61,14 @@ apt), `xdg-utils` (Google sign-in opens the browser).
   context menu). Ctrl+Shift+J jump switcher: every open shell, then "New session on <server>".
 - Packaging (desktop file, icons from the app logo, AppStream): `packaging/README.md`.
 - Every pane is a VteTerminal spawning the core's plan: the login shell (`-bash`) with `SSH_AUTH_SOCK` = the
-  built-in agent and `TERM_PROGRAM=rSshTerm`; an SSH pane runs `ssh <alias>` (or `ssh -F <generated config>
-  <alias>` while ~/.ssh/config lacks the Include). A pane whose process fails stays open with its exit status.
+  built-in agent and `TERM_PROGRAM=rSshTerm`; an SSH pane runs `ssh -F <generated config> <alias>`. A pane whose process fails stays open with its exit status.
 - Vault: device key from the Secret Service (`secret-tool`), else an owner-only file (the app says so); a new
   device asks for the master password once and saves the vault with its own key; no vault yet → "Set Up" creates
   one with a master password. With `RSSH_GOOGLE_CLIENT_ID` (or `RSSH_GOOGLE_CLIENT_FILE`) set, the menu offers
   Google Drive sign-in and the vault is kept in Drive's appDataFolder, mirrored in
   `$XDG_DATA_HOME/rssh/vault.json`. Passphrase-protected keys are offered by the agent (RSSHKit bcrypt_pbkdf +
   AES-CTR/GCM). After unlock the agent gets the keys and `~/.config/rssh/ssh_config` is
-  written; the app offers once to add the `Include` line to ~/.ssh/config. Lock Vault empties the agent.
+  written (an `Include` of it that older versions added to ~/.ssh/config is taken out). Lock Vault empties the agent.
 - Host search (Ctrl+Shift+K): servers, then remote desktops (core RemoteDesktopSearch); Enter opens a tab,
   Shift+Enter a split.
 - Tab titles (RSSHKit TabTitleSettings + core TabTitleContext): the tab strip shows a bold title and a smaller

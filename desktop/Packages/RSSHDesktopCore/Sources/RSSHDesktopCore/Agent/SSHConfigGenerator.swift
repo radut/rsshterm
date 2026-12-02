@@ -30,15 +30,15 @@ public struct SSHConfigFiles: Equatable, Sendable {
     public let skipped: [String: String]
 }
 
-/// Turns the vault's servers into an ssh_config include, so `ssh <name>` (or `ssh <host>` when only one server has
-/// that host) in a local tab connects with the vault's user, port and key: IdentityAgent points at the built-in
+/// Turns the vault's servers into the ssh_config the app's server tabs run `ssh -F <it> <alias>` with (never included
+/// from ~/.ssh/config, so plain ssh elsewhere keeps the user's own config), connecting with the vault's user, port
+/// and key: IdentityAgent points at the built-in
 /// agent and IdentityFile at the server key's public half with IdentitiesOnly, so ssh offers that key first and
 /// only that key, never every key in the vault (servers cut off after a few failed keys).
 public enum SSHConfigGenerator {
     public static let header = """
     # rSshTerm: generated from the vault on every change; edits here are overwritten.
-    # Use it from ~/.ssh/config, ABOVE any Host or Match block:
-    #   Include ~/.config/rssh/ssh_config
+    # rSshTerm's server tabs run `ssh -F <this file> <alias>`; do not Include it from ~/.ssh/config.
 
     """
 
@@ -196,8 +196,9 @@ public enum SSHConfigGenerator {
     }
 }
 
-/// Writes the generated files: `<directory>/ssh_config` (0600) and `<directory>/keys/*.pub` (0644; stale ones
-/// removed), the directory 0700. Default directory: $XDG_CONFIG_HOME/rssh, else ~/.config/rssh.
+/// Writes the generated files: `<directory>/ssh_config` (0600) and `<directory>/keys/*.pub` (0600: when the agent
+/// lacks a key, ssh reads its IdentityFile as a private key and refuses one others can read; stale ones removed),
+/// the directory 0700. Default directory: $XDG_CONFIG_HOME/rssh, else ~/.config/rssh.
 public struct SSHConfigWriter: Sendable {
     public let directory: String
 
@@ -220,7 +221,7 @@ public struct SSHConfigWriter: Sendable {
             try fm.removeItem(atPath: "\(keyDirectory)/\(name)")
         }
         for (name, content) in files.publicKeys {
-            try atomicWrite(content, to: "\(keyDirectory)/\(name)", mode: 0o644)
+            try atomicWrite(content, to: "\(keyDirectory)/\(name)", mode: 0o600)
         }
         try atomicWrite(files.config, to: configPath, mode: 0o600)
     }

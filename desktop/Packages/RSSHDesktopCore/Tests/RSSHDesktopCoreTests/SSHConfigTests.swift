@@ -97,6 +97,10 @@ import Glibc
         #expect(stat(writer.configPath, &info) == 0 && info.st_mode & 0o777 == 0o600)
         let pubs = try FileManager.default.contentsOfDirectory(atPath: writer.keyDirectory).sorted()
         #expect(pubs == [webKey, dbKey].map { "\($0.uuidString.lowercased()).pub" }.sorted())
+        // ssh reads an IdentityFile as a private key when the agent lacks it and refuses one others can read.
+        for pub in pubs {
+            #expect(stat("\(writer.keyDirectory)/\(pub)", &info) == 0 && info.st_mode & 0o777 == 0o600, "\(pub)")
+        }
         try writer.write(generate(keyDir: writer.keyDirectory)) // rewriting works
     }
 

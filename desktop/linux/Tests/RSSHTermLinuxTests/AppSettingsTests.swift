@@ -13,7 +13,6 @@ import Testing
         #expect(s.colorScheme == .system)
         #expect(s.scrollbackLines == 10_000)
         #expect(s.autoInstallUpdates)
-        #expect(!s.includeOffered)
         #expect(s.lastUpdateCheck == nil)
         #expect(s.broadcastIndicator)
     }
@@ -25,7 +24,6 @@ import Testing
         s.fontName = "DejaVu Sans Mono 13"
         s.colorScheme = .dark
         s.scrollbackLines = 50_000
-        s.includeOffered = true
         s.broadcastIndicator = false
         s.restoreSession = false
         s.lastUpdateCheck = Date(timeIntervalSince1970: 1_800_000_000)

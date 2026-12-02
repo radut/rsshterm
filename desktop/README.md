@@ -36,13 +36,9 @@ cut the login off after a few wrong ones, so the app also writes `~/.config/rssh
 `$XDG_CONFIG_HOME/rssh/ssh_config`) on every vault change: one `Host` block per server, named after the server
 (`Backup NAS` → `backup-nas`; its host name too when only one server has it), with `HostName`, `User`, `Port`,
 `IdentityAgent` (the built-in agent, also outside the app's tabs) and `IdentityFile` = that server's public key in
-`~/.config/rssh/keys/` with `IdentitiesOnly yes`, so ssh offers exactly the right key.
+`~/.config/rssh/keys/` (0600) with `IdentitiesOnly yes`, so ssh offers exactly the right key.
 
-Add this once at the **top** of `~/.ssh/config` (before any `Host` or `Match` block, or it only applies inside it):
-
-```text
-Include ~/.config/rssh/ssh_config
-```
-
-Then `ssh backup-nas`, `scp`, `rsync`, `git` and editors' remote plugins use the vault. Your own `~/.ssh/config`
-entries below the `Include` still apply for options the generated block does not set.
+That file is only for the app's own server tabs, which run `ssh -F ~/.config/rssh/ssh_config <alias>`. It is not
+included from `~/.ssh/config`, so plain `ssh` in any other terminal keeps your own config and agent. Earlier
+versions offered an `Include` line for it; the app takes that line out of `~/.ssh/config` after the next unlock
+(the old file kept as `~/.ssh/config.rsshterm-backup`).

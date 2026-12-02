@@ -32,22 +32,19 @@ public enum SpawnError: Error, Equatable, Sendable, LocalizedError {
 }
 
 /// Builds `SpawnPlan`s: local tabs get the core's shell environment (SSH_AUTH_SOCK = the built-in agent,
-/// TERM_PROGRAM=rSshTerm); an SSH pane is OpenSSH on the generated ssh_config: `ssh <alias>` when ~/.ssh/config
-/// includes it, else `ssh -F <generated> <alias>`.
+/// TERM_PROGRAM=rSshTerm); an SSH pane is OpenSSH on the generated ssh_config, always `ssh -F <generated> <alias>`:
+/// ~/.ssh/config never includes it, so plain `ssh` elsewhere keeps the user's own config.
 public struct SpawnPlanner: Sendable {
     public let environment: [String: String]
     public let agentSocket: String?
     public let appVersion: String
     public let sshConfigPath: String
-    public let includeInstalled: Bool
 
-    public init(environment: [String: String], agentSocket: String?, appVersion: String, sshConfigPath: String,
-                includeInstalled: Bool) {
+    public init(environment: [String: String], agentSocket: String?, appVersion: String, sshConfigPath: String) {
         self.environment = environment
         self.agentSocket = agentSocket
         self.appVersion = appVersion
         self.sshConfigPath = sshConfigPath
-        self.includeInstalled = includeInstalled
     }
 
     /// `override`: "Try another login…" on an ssh pane, its user and login before the alias.
@@ -78,7 +75,7 @@ public struct SpawnPlanner: Sendable {
             guard let alias = SSHConfigGenerator.aliases(for: servers)[serverID] else {
                 return .failure(.notInSSHConfig(server.name))
             }
-            let argv = (includeInstalled ? ["ssh"] : ["ssh", "-F", sshConfigPath]) + (override?.arguments ?? []) + [alias]
+            let argv = ["ssh", "-F", sshConfigPath] + (override?.arguments ?? []) + [alias]
             guard let ssh = ShellEnvironment.resolve("ssh", path: tabEnv["PATH"]) else {
                 return .failure(.command("OpenSSH (ssh) is not installed."))
             }
