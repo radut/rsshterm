@@ -8,8 +8,8 @@
 <p align="center">
   <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.7/rsshterm_1.0.7_macos_universal.dmg"><b>Download for Mac</b></a> ·
   <a href="https://apps.apple.com/app/id6838664455"><b>iPhone &amp; iPad (App Store)</b></a> ·
-  <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.7/rsshterm_1.0.7_amd64.deb"><b>Linux .deb</b></a> ·
-  <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.7/rsshterm_1.0.7_linux_amd64.AppImage"><b>AppImage</b></a> ·
+  <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.8/rsshterm_1.0.8_amd64.deb"><b>Linux .deb</b></a> ·
+  <a href="https://github.com/radut/rsshterm/releases/download/desktop-v1.0.8/rsshterm_1.0.8_linux_amd64.AppImage"><b>AppImage</b></a> ·
   <a href="#linux">install.sh</a> ·
   <a href="#linux">apt</a> ·
   <a href="#rsshd-on-your-servers">rSshD</a><br>
@@ -197,10 +197,10 @@ curl -fsSL https://rssh-ea902a.gitlab.io/desktop/install.sh | sh -s -- --appimag
 ```
 
 Or download directly (Linux x86_64):
-[.deb](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.7/rsshterm_1.0.7_amd64.deb) ·
-[AppImage](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.7/rsshterm_1.0.7_linux_amd64.AppImage) ·
-[tarball](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.7/rsshterm_1.0.7_linux_amd64.tar.gz) ·
-checksums [`SHA256SUMS`](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.7/SHA256SUMS) ([signature](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.7/SHA256SUMS.asc)).
+[.deb](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.8/rsshterm_1.0.8_amd64.deb) ·
+[AppImage](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.8/rsshterm_1.0.8_linux_amd64.AppImage) ·
+[tarball](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.8/rsshterm_1.0.8_linux_amd64.tar.gz) ·
+checksums [`SHA256SUMS`](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.8/SHA256SUMS) ([signature](https://github.com/radut/rsshterm/releases/download/desktop-v1.0.8/SHA256SUMS.asc)).
 
 ### rSshD on your servers
 
