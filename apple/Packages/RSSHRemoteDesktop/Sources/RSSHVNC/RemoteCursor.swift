@@ -29,6 +29,14 @@ public struct RemoteCursor: Equatable, Sendable {
     public static let hidden = RemoteCursor()
     public var isHidden: Bool { width == 0 }
 
+    /// What a viewer that moves the pointer itself (trackpad mode) draws: the server's shape, or the arrow when the
+    /// server sent none or an empty one. Apple Screen Sharing and other VNC servers send an empty cursor, which would
+    /// leave no pointer to aim with.
+    public static func visible(_ server: RemoteCursor?) -> RemoteCursor {
+        guard let server, !server.isHidden else { return .arrow }
+        return server
+    }
+
     public func alpha(x: Int, y: Int) -> UInt8 {
         guard x >= 0, y >= 0, x < width, y < height else { return 0 }
         return rgba[(y * width + x) * 4 + 3]

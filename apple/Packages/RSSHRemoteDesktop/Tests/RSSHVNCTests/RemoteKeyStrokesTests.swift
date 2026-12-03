@@ -104,6 +104,13 @@ import Testing
         #expect(!arrow.isHidden)
     }
 
+    @Test func anEmptyOrMissingServerCursorShowsTheArrow() {
+        #expect(RemoteCursor.visible(nil) == .arrow)
+        #expect(RemoteCursor.visible(.hidden) == .arrow, "Apple Screen Sharing sends an empty cursor")
+        let shape = RemoteCursor(width: 2, height: 2, hotX: 1, hotY: 1, rgba: [UInt8](repeating: 255, count: 16))!
+        #expect(RemoteCursor.visible(shape) == shape)
+    }
+
     @Test func hiddenHasNoPixels() {
         #expect(RemoteCursor.hidden.isHidden)
         #expect(RemoteCursor.hidden.rgba.isEmpty)
