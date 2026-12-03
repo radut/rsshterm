@@ -86,9 +86,9 @@ public struct BroadcastState: Codable, Equatable, Sendable {
     }
 
     /// Whether `pane` is in the broadcast: input typed in the focused pane reaches it, the focused pane itself
-    /// included, and that input reaches more than one pane (the striped background and badge, as in iTerm2 and
-    /// Termius). Current only, or a broadcast that reaches one pane: nothing. Without a focused pane, a hand-picked
-    /// or visible set of two or more stands in for the reach.
+    /// included (the striped background and badge, as in iTerm2 and Termius). A lone pane is striped too, so the
+    /// mode shows before a split or a second tab. Current only: nothing. Without a focused pane, the hand-picked or
+    /// visible set stands in for the reach.
     public func isReceiving(_ pane: PaneID, windows: [Window], visible: Set<PaneID>, focused: PaneID? = nil) -> Bool {
         if mode == .currentOnly { return false }
         guard let focused else {
@@ -98,10 +98,10 @@ public struct BroadcastState: Codable, Equatable, Sendable {
             case .visible: all.filter(visible.contains)
             default: []
             }
-            return set.count > 1 && set.contains(pane)
+            return set.contains(pane)
         }
         let reach = targets(for: focused, windows: windows, visible: visible)
-        return reach.count > 1 && reach.contains(pane)
+        return reach.contains(pane)
     }
 
     /// A badge click on `pane`: on the `source` pane (the one typed in) it stops broadcasting, elsewhere it takes
